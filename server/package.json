@@ -1,0 +1,16 @@
+{
+  "name": "med-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "db:setup": "node setup.js",
+    "dev": "node --watch index.js",
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^5.0.0",
+    "pg": "^8.13.0"
+  }
+}
