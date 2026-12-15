@@ -1,0 +1,19 @@
+# Render's free tier sleeps after 15 min idle, which also stops the in-process
+# missed-dose loop. This pings the API every 5 min and runs the job once.
+name: API keep-alive + missed-dose check
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Wake API
+        run: curl -fsS -m 120 --retry 3 --retry-delay 10 "${{ secrets.API_URL }}/health"
+      - name: Run missed-dose + refill check
+        run: >
+          curl -fsS -m 60 -X POST
+          -H "x-jobs-secret: ${{ secrets.JOBS_SECRET }}"
+          "${{ secrets.API_URL }}/jobs/check-missed"

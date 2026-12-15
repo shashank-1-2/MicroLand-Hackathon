@@ -1,0 +1,1171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Android Development</title>
+<link rel="stylesheet" href="style.css">
+<style>
+@page { @bottom-left { content: "MediSaathi · Android Development"; } }
+.check td:first-child { width: 6mm; text-align: center; font-size: 11pt; }
+h1.nobreak { margin-top: 10mm; }
+.flow .step code { word-break: break-all; }
+.cmd td:first-child { width: 58%; word-break: break-all; font-family: "DejaVu Sans Mono", monospace; font-size: 8pt; }
+h1 .pill, h2 .pill, h3 .pill, h4 .pill { vertical-align: middle; font-size: 7.5pt; margin-left: 2mm; }
+td .pill { font-size: 7pt; }
+ol.runbook > li { margin: 1.6mm 0; }
+ol.runbook pre { margin: 1mm 0 1.5mm; }
+.glossary dt { break-after: avoid; page-break-after: avoid; }
+.glossary dd { break-before: avoid; }
+</style>
+</head>
+<body>
+
+<!-- ================= COVER ================= -->
+<section class="cover">
+  <div class="band">
+    <div class="kicker">MediSaathi · Presentation prep · Doc 05</div>
+    <h1>Android Development</h1>
+    <div class="sub">How the patient app runs on Android in the 10 PM prototype, and how the full design extends it: the Capacitor Android project, the build-and-tunnel runbook, manifest and runtime permissions, exact alarms that survive Doze and a killed app, notification channels, the biometric app lock, speech input, debugging, device testing, and the next steps (FCM push, biometric login, Play Store).</div>
+  </div>
+  <div class="inside">
+    <h3>What's inside</h3>
+    <ul>
+      <li><b>Android in the 10 PM prototype: what's built, runbook, demo-day checklist</b></li>
+      <li>The honest gap: push and biometric login</li>
+      <li>Why Android only, and what iOS would need</li>
+      <li>Anatomy of the Capacitor Android project</li>
+      <li>Toolchain, build and install commands</li>
+      <li>AndroidManifest additions, line by line</li>
+      <li>Runtime permissions on Android 13 / 14+</li>
+      <li>Exact alarms, Doze, OEM battery savers</li>
+      <li>Notification channels and action buttons</li>
+      <li>BiometricPrompt, app lock and the Keystore</li>
+      <li>FCM push and google-services.json (next step)</li>
+      <li>Speech recognition (en-IN; keyboard-mic fallback)</li>
+      <li>Networking, security, status bar</li>
+      <li>Debugging toolkit (adb, Logcat, chrome://inspect)</li>
+      <li>Device test checklist: prototype + next steps</li>
+      <li>M4: Capacitor 8 vs 7 by peer dependencies</li>
+      <li>Release and Play Store path</li>
+      <li>28 judge questions with answers</li>
+    </ul>
+  </div>
+  <div class="meta">
+    <table>
+      <tr><td><b>Project</b></td><td>MediSaathi (Medicine Companion for Elderly: Adherence + Safety)</td></tr>
+      <tr><td><b>Event</b></td><td>Microland Hackathon, Hybrid Mobile App track (deadline moved to 10:00 PM, 28 Nov 2026)</td></tr>
+      <tr><td><b>Team</b></td><td>MediSaathi (repo folder <code>MediSaathi/</code>)</td></tr>
+      <tr><td><b>Version</b></td><td>v2.0, 28 Nov 2026 (10 PM prototype scope)</td></tr>
+      <tr><td><b>Basis</b></td><td>PLAN.md (incl. §0 prototype scope) + CLAUDE.md sprints M1–M8 + challenge brief</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ================= TOC ================= -->
+<section class="toc">
+  <h2>Contents</h2>
+  <ol start="0">
+    <li><a href="#s0">Android in the 10 PM prototype (read this first)</a></li>
+    <li><a href="#s1">Android in MediSaathi at a glance</a></li>
+    <li><a href="#s2">Anatomy of the Capacitor Android app</a></li>
+    <li><a href="#s3">Toolchain, build and install</a></li>
+    <li><a href="#s4">AndroidManifest additions</a></li>
+    <li><a href="#s5">Runtime permission flows (Android 13 / 14+)</a></li>
+    <li><a href="#s6">Making reminders reliable: exact alarms, Doze, OEMs</a></li>
+    <li><a href="#s7">Notifications on Android: channels, actions, icons</a></li>
+    <li><a href="#s8">Biometrics: app lock now, Keystore login next</a></li>
+    <li><a href="#s9">Push notifications with FCM (next step)</a></li>
+    <li><a href="#s10">Speech recognition on Android</a></li>
+    <li><a href="#s11">Networking, transport security, status bar and dark mode</a></li>
+    <li><a href="#s12">Debugging toolkit</a></li>
+    <li><a href="#s13">Device test checklist: prototype first, then next steps</a></li>
+    <li><a href="#s14">M4 and M6: creating the project, Capacitor 8 vs 7</a></li>
+    <li><a href="#s15">Beyond the hackathon: release, Play Store, iOS</a></li>
+    <li><a href="#s16">Likely judge questions &amp; model answers</a></li>
+    <li><a href="#s17">Numbers &amp; facts to remember</a></li>
+    <li><a href="#s18">Glossary</a></li>
+  </ol>
+
+  <div class="callout info">
+    <span class="label">How to use this doc</span>
+    <p>This is the Android platform view. Sections are tagged <span class="pill">Prototype</span> (in the 10 PM build and demo) or <span class="pill warn">Next step</span> (designed in PLAN.md, not in the prototype). Never demo or claim a "Next step" item as built. The JavaScript wrappers that call the native plugins (<code>client/src/native/*</code>: <code>notifications.js</code>, <code>biometric.js</code>, <code>push.js</code>, <code>voice.js</code>, <code>prefs.js</code>, <code>init.js</code>) are covered in depth in <b>Doc 06, Native layer (Capacitor)</b>. Screens and UX are in <b>Doc 04, Frontend</b>. Here we focus on what Android itself does, what it requires from us, and how we prove it works on a real phone.</p>
+  </div>
+
+  <div class="callout warn">
+    <span class="label">Status &amp; open items (be honest about these if asked)</span>
+    <ul>
+      <li><b>The deadline moved to 10:00 PM on 28 Nov 2026</b> (about 8 hours of build time). PLAN.md §0 "Prototype scope" now overrides the rest of the plan; the build runs as sprints <b>M1–M8</b> in CLAUDE.md §6. Several Android features below are designed but cut from the prototype.</li>
+      <li>Sprint M1 (foundation) is in progress. <code>client/android/</code> does not exist yet; it is generated in sprint <b>M4 (5:00–5:30 PM)</b>.</li>
+      <li><b>Capacitor 8 vs 7</b> is decided in M4 by reading every plugin's npm peer dependencies and picking the major version they all support. There is no separate spike screen any more.</li>
+      <li><b>API URL</b> = the cloudflared tunnel URL, known only in M4. It changes whenever the tunnel restarts (see §0.5).</li>
+      <li>The <code>appId</code> in the plan is still the placeholder <code>com.teamname.medisaathi</code>. <b>Verify the final value in M4.</b></li>
+      <li><code>google-services.json</code> is <b>not needed for the prototype</b>, because FCM push is cut.</li>
+      <li>Toolchain prerequisite for M4 (a [HUMAN] step): <b>JDK 21 + Android SDK</b>, the phone in USB debugging, and cloudflared. The lead installs them in parallel during M1.</li>
+      <li>Exact SDK levels (minSdk, targetSdk, compileSdk) come from the Capacitor version we land on. <b>Verify them in <code>android/variables.gradle</code> after <code>npx cap add android</code></b>; this doc does not guess them.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ================= 0 ================= -->
+<h1 id="s0">0. Android in the 10 PM prototype</h1>
+
+<p>On 28 Nov 2026 the deadline moved from a 24-hour build to <b>10:00 PM the same day</b>. PLAN.md §0 cut the scope to what one developer and Claude Code can build, install on a real phone and demo by then. This section is the practical view for the lead and the Device/QA member: what Android delivers tonight, how to build and install it, and what we say about the parts that were cut.</p>
+
+<h2>0.1 What the phone does tonight vs next</h2>
+<table class="compact">
+  <thead><tr><th style="width:32%">Capability</th><th style="width:14%">Status</th><th>Detail</th></tr></thead>
+  <tbody>
+    <tr><td>Capacitor Android shell + WebView (patient app)</td><td><span class="pill">Prototype</span></td><td>Debug APK built in M4, rebuilt in M6, final build in M8</td></tr>
+    <tr><td>Local dose reminders (exact alarms, fire with the app killed and offline)</td><td><span class="pill">Prototype</span></td><td>M6: permission + exact-alarm check, <code>dose</code> channel, <code>syncReminders</code> diffed against <code>getPending()</code></td></tr>
+    <tr><td><b>Taken</b> button on the notification</td><td><span class="pill">Prototype</span></td><td>M6: <code>DOSE</code> action type; Taken → <code>markDose()</code>. Last item on the slip list (keep the notification itself)</td></tr>
+    <tr><td>Biometric app lock on resume</td><td><span class="pill">Prototype</span></td><td>M6: locks after <b>2 minutes</b> in the background; Profile toggle</td></tr>
+    <tr><td>Biometric check before delete / approve</td><td><span class="pill">Prototype</span></td><td>M6: <code>requireUnlock()</code> ("caregiver lock"); "biometric on approve" is second on the slip list</td></tr>
+    <tr><td>Voice input</td><td><span class="pill">Prototype</span></td><td>Native speech plugin (en-IN); the <b>Gboard keyboard mic</b> is the fallback if the plugin is cut</td></tr>
+    <tr><td>Offline cache, theme, large text, status bar theming</td><td><span class="pill">Prototype</span></td><td>Firestore persistent cache; Preferences; <code>@capacitor/status-bar</code></td></tr>
+    <tr><td>FCM push to caregivers</td><td><span class="pill warn">Next step</span></td><td>Cut. The caregiver sees missed doses as a live red alert on the web dashboard instead</td></tr>
+    <tr><td>Biometric <i>login</i> (credentials in the Keystore)</td><td><span class="pill warn">Next step</span></td><td>Cut. The prototype has a biometric app lock, not login</td></tr>
+    <tr><td>Exact-alarm explainer screen, onboarding flow</td><td><span class="pill warn">Next step</span></td><td>We only request the permission. Battery optimisation is turned off by hand on the demo phone</td></tr>
+    <tr><td>Snooze and 30-min follow-up notifications</td><td><span class="pill warn">Next step</span></td><td>Cut; one reminder per dose</td></tr>
+    <tr><td>7-day window top-up on launch</td><td><span class="pill warn">Next step</span></td><td>Cut; 7 days of doses are generated when a medicine is saved or approved</td></tr>
+    <tr><td>Hindi voice (hi-IN) and Hindi UI</td><td><span class="pill warn">Next step</span></td><td>i18n is cut; English only</td></tr>
+  </tbody>
+</table>
+
+<h2>0.2 The three Android sprints</h2>
+<div class="grid3">
+  <div class="card">
+    <h4>M4 · 5:00–5:30 PM</h4>
+    <ul class="small">
+      <li>Read the plugins' peer dependencies on npm; pick Capacitor 8 or 7 so every plugin matches (§14).</li>
+      <li><code>npx cap add android</code>, manifest permissions (§4), install plugins, debug APK.</li>
+      <li>API base URL = the cloudflared tunnel.</li>
+      <li><b>[HUMAN]</b> JDK 21 + Android SDK installed, phone in USB debugging, cloudflared.</li>
+      <li><b>Verify:</b> the app opens on the phone and login works.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>M6 · 7:00–7:45 PM</h4>
+    <ul class="small">
+      <li><code>native/notifications.js</code>: permission + exact-alarm check, channel, <code>DOSE</code> action, <code>syncReminders</code> diff vs <code>getPending</code>, Taken → <code>markDose</code>.</li>
+      <li><code>native/biometric.js</code>: lock after 2 min, <code>requireUnlock</code> before delete/approve, Profile toggle.</li>
+      <li><code>native/init.js</code>; rebuild the APK.</li>
+      <li><b>Verify [HUMAN]:</b> a reminder 2 min ahead fires with the app killed + airplane mode; Taken from the notification updates Today; unlock prompt on resume.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>M8 · 8:45–9:20 PM</h4>
+    <ul class="small">
+      <li>Demo seed (Ramesh 72 + Priya, one dose 2 min ahead, one missed, one low stock).</li>
+      <li><b>Final APK built against the tunnel URL</b> that will stay up for the demo.</li>
+      <li><b>Code freeze 9:20.</b> 9:20–10:00: two rehearsals + a backup screen recording.</li>
+    </ul>
+  </div>
+</div>
+
+<h2>0.3 Runbook: from laptop to phone</h2>
+<p>For the lead and the Device/QA member. Package names, versions and flags marked "verify" should be checked against the official docs at install time; CLAUDE.md M1 asks Claude to give the exact install commands for the lead's machine.</p>
+<ol class="runbook">
+  <li><b>Install the toolchain</b> (during M1, in parallel with coding): <b>JDK 21</b>, Android Studio with the Android SDK + Platform-Tools (<code>adb</code>), and <b>cloudflared</b>. Set <code>JAVA_HOME</code> to the JDK 21 install and put <code>platform-tools</code> on <code>PATH</code>. Check: <code>java -version</code>, <code>adb version</code>, <code>cloudflared --version</code>.</li>
+  <li><b>Prepare the phone:</b> Developer options → USB debugging on; connect USB; accept the RSA prompt; <code>adb devices</code> shows <code>device</code>. Enrol a fingerprint and a screen lock.</li>
+  <li><b>Start the API</b> on the laptop: <pre><code>cd MediSaathi &amp;&amp; npm run dev -w server        # API on :8080</code></pre></li>
+  <li><b>Start the tunnel</b> in a second terminal and copy the <code>https://….trycloudflare.com</code> URL it prints: <pre><code>cloudflared tunnel --url http://localhost:8080</code></pre> Check it from the phone's browser: <code>&lt;tunnel-url&gt;/health</code> should return <code>ok: true</code>.</li>
+  <li><b>Point the app at the tunnel:</b> set <code>VITE_API_BASE_URL=&lt;tunnel-url&gt;</code> in <code>client/.env</code> (Vite bakes it into the bundle at build time).</li>
+  <li><b>Build, sync, install:</b> <pre><code>npm run build -w client
+cd client &amp;&amp; npx cap sync android
+npx cap run android            # or Android Studio → Build → Generate APK(s)</code></pre></li>
+  <li><b>Grant permissions on the phone:</b> allow notifications; Settings → Apps → MediSaathi → <b>Alarms &amp; reminders</b> → on (the app opens this page; flip it manually if needed).</li>
+  <li><b>Disable battery optimisation</b> for MediSaathi (Settings → Apps → MediSaathi → Battery → "Unrestricted" / "No restrictions"; on Xiaomi/Oppo/Vivo also allow Autostart). The onboarding prompt for this is a next step, so we do it by hand.</li>
+  <li><b>Smoke test:</b> log in; add a dose 2 minutes ahead; swipe the app away; lock the screen; the reminder fires; tap Taken; Today shows ✓.</li>
+</ol>
+
+<h2>0.4 Demo-day phone checklist (before 10:00 PM)</h2>
+<table class="check">
+  <thead><tr><th>☐</th><th>Item</th></tr></thead>
+  <tbody>
+    <tr><td>☐</td><td>Final APK from M8 installed; its baked-in tunnel URL matches the cloudflared process that is <b>still running</b> (open <code>&lt;tunnel-url&gt;/health</code> on the phone)</td></tr>
+    <tr><td>☐</td><td>Laptop on power, sleep disabled, server + tunnel running; laptop and phone both online (the laptop's Wi-Fi is now part of the demo)</td></tr>
+    <tr><td>☐</td><td>Logged in as "Ramesh, 72"; biometric lock toggle on; fingerprint works</td></tr>
+    <tr><td>☐</td><td>Notifications allowed; Alarms &amp; reminders on; battery "Unrestricted"; Do Not Disturb off; volume up</td></tr>
+    <tr><td>☐</td><td>Seeded reminder 2 minutes after the demo slot starts (re-seed with <code>node server/scripts/seed-demo.js --reset</code> close to the slot)</td></tr>
+    <tr><td>☐</td><td>Airplane-mode toggle reachable from quick settings (the offline part of the demo)</td></tr>
+    <tr><td>☐</td><td>Microphone permission already granted; Gboard voice typing works as the fallback</td></tr>
+    <tr><td>☐</td><td>Dark mode + large text look right; screen mirroring to the projector tested</td></tr>
+    <tr><td>☐</td><td>Backup screen recording of the full flow on the laptop</td></tr>
+  </tbody>
+</table>
+
+<h2>0.5 The tunnel URL changes when cloudflared restarts</h2>
+<div class="callout danger">
+  <span class="label">Most likely demo-day failure</span>
+  <p>A quick cloudflared tunnel gets a random <code>*.trycloudflare.com</code> hostname each time it starts. <code>VITE_API_BASE_URL</code> is baked into the web bundle at build time, so if the tunnel restarts, the installed APK points at a dead URL. Then the assistant, drug search and interaction checks fail. Reminders, Today, Taken and the offline cache keep working, because they don't use our API (Firestore talks to Google directly). <b>Fix:</b> new URL → update <code>client/.env</code> → <code>npm run build -w client</code> → <code>npx cap sync android</code> → reinstall. This is why the <b>final APK is built in M8</b> and why <b>cloudflared must stay running through the demo</b>. A named tunnel with a fixed hostname would remove the problem but needs a Cloudflare account and domain (a possible next step).</p>
+</div>
+<ul>
+  <li>The phone reaches the API over <b>HTTPS</b> through the tunnel, so no cleartext or LAN-IP network config is needed.</li>
+  <li>The server's CORS allows <code>https://localhost</code> (the Android WebView origin), <code>capacitor://localhost</code>, <code>http://localhost:5173</code> and any <code>*.trycloudflare.com</code> origin.</li>
+  <li>The Express app sets <code>trust proxy</code> because requests arrive through cloudflared, so per-IP rate limiting sees the real client address.</li>
+</ul>
+
+<h2>0.6 The honest gap: push notifications and biometric login</h2>
+<p>The brief lists <b>push notifications</b> and <b>biometric login</b> among the must-have native features. The prototype shows <b>local (on-device) notifications</b> and a <b>biometric app lock</b>. Expect a judge to notice, so say it first.</p>
+<div class="grid2">
+  <div class="card">
+    <h4>Push notifications</h4>
+    <p><b>What we show:</b> real Android notifications for every dose, scheduled on the phone, firing with the app killed and offline, with a Taken action. For the caregiver, missed doses appear live on the web dashboard.</p>
+    <p><b>Why FCM was cut:</b> it needs <code>google-services.json</code> and the Firebase Messaging setup, the server-side send code with token management, and a second phone to show it. That is about an hour we didn't have after the deadline moved.</p>
+    <p><b>Status:</b> fully designed (§9, PLAN §8.4 and §9.5); the first next step.</p>
+  </div>
+  <div class="card">
+    <h4>Biometric login</h4>
+    <p><b>What we show:</b> fingerprint unlock (BiometricPrompt) every time the app returns after 2 minutes in the background, and before deleting a medicine or approving an AI proposal.</p>
+    <p><b>Why login was cut:</b> it needs the credential stored in the Keystore with its lifecycle (enable, disable, logout, re-enrolment), more screens and testing, and it carries the password-storage trade-off (§8.3).</p>
+    <p><b>Status:</b> designed (PLAN §8.3); next step right after push.</p>
+  </div>
+</div>
+<div class="callout say">
+  <span class="label">Say this</span>
+  <p>"When the deadline moved to 10 PM we kept the native features that matter most to an elderly patient: reminders that fire with the app closed and no internet, and a fingerprint lock that protects their medicine list. Server push to the caregiver and fingerprint <i>login</i> are designed and are our first next steps; tonight the caregiver sees missed doses live on the dashboard."</p>
+</div>
+
+<!-- ================= 1 ================= -->
+<h1 id="s1">1. Android in MediSaathi at a glance</h1>
+
+<p>MediSaathi is a hybrid app: one React + Vite web app runs inside a native Android shell built with <b>Capacitor</b>. The challenge brief asks for "a native shell + WebView screens", with must-have native features: <b>profile, theme (light/dark), biometric login, offline cache and push notifications</b>, plus voice input on mobile. The Android app is the <b>patient's</b> device. The same web build also serves the caregiver's web dashboard (from the lead's laptop for the prototype; Firebase Hosting is a next step).</p>
+
+<h2>What the Android phone is responsible for</h2>
+<table>
+  <thead><tr><th>Job</th><th>Android mechanism</th><th>Why it has to be native</th></tr></thead>
+  <tbody>
+    <tr><td>Dose reminders at the exact minute, even offline and with the app killed</td><td>Local notifications scheduled with <code>AlarmManager</code> exact alarms (<code>allowWhileIdle</code>)</td><td>A web page cannot wake up a sleeping phone on time. This is the core of "adherence".</td></tr>
+    <tr><td>"Taken" straight from the notification <span class="pill">Prototype</span>; "Snooze 10 min" <span class="pill warn">Next step</span></td><td>Notification action buttons routed back into the app</td><td>Elderly users act on the notification itself, not by navigating screens</td></tr>
+    <tr><td>Fingerprint / face app lock and caregiver lock <span class="pill">Prototype</span>; biometric login <span class="pill warn">Next step</span></td><td><code>BiometricPrompt</code> + Android Keystore</td><td>Only the OS can verify a fingerprint; secrets stay in secure hardware</td></tr>
+    <tr><td>Caregiver push alerts (missed dose, low stock) <span class="pill warn">Next step</span></td><td>Firebase Cloud Messaging (FCM) via Google Play services</td><td>Push delivery to a closed app needs the OS push channel</td></tr>
+    <tr><td>Voice input: English <span class="pill">Prototype</span>, Hindi <span class="pill warn">Next step</span></td><td>Android <code>SpeechRecognizer</code> (Google recognizer), <code>RECORD_AUDIO</code>; Gboard keyboard mic as fallback</td><td>Reliable on-device recognition for en-IN (hi-IN later)</td></tr>
+    <tr><td>Offline cache</td><td>Firestore offline persistence inside the WebView (IndexedDB) + reminders already stored by the OS</td><td>The app must work with no signal</td></tr>
+    <tr><td>Theme, saved settings</td><td><code>@capacitor/preferences</code> (Android SharedPreferences), <code>@capacitor/status-bar</code></td><td>Settings survive WebView storage clears; status bar matches theme</td></tr>
+    <tr><td>Online/offline and app lifecycle</td><td><code>@capacitor/network</code> (ConnectivityManager), <code>@capacitor/app</code> (activity lifecycle)</td><td>Re-check permissions and re-sync reminders on resume; auto-lock after 2 minutes in the background</td></tr>
+  </tbody>
+</table>
+
+<h2>Why Android only (decision D21)</h2>
+<ul>
+  <li>The brief says "Build a Android <b>or</b> iOS Mobile App". One platform done well beats two done badly, especially on an 8-hour clock.</li>
+  <li>iOS push needs a paid Apple Developer account (APNs keys) and a Mac with Xcode to build. We have neither budget nor time for that in the hackathon.</li>
+  <li>Android dominates the Indian market our elderly users live in, and a debug APK can be sideloaded on any phone without a store.</li>
+  <li>Every plugin we use also supports iOS, so iOS is an <i>addition</i> later, not a rewrite (see §15.3).</li>
+</ul>
+
+<div class="callout say">
+  <span class="label">Say this</span>
+  <p>"The patient app is a real Android app. Reminders are scheduled with the Android alarm system, so they fire with the app closed, the screen off and no internet, and you can mark a dose taken from the notification. A fingerprint lock protects the app and any delete or AI approval. The screens are web code inside a WebView, which is exactly the hybrid architecture the brief asks for."</p>
+</div>
+
+<!-- ================= 2 ================= -->
+<h1 id="s2" class="nobreak">2. Anatomy of the Capacitor Android app</h1>
+
+<p><b>Capacitor</b> is a native runtime from the Ionic team. It generates a normal Android Studio (Gradle) project whose single Activity hosts an Android <b>WebView</b>. Our built web app (HTML/JS/CSS from Vite) is copied into that project as assets and served to the WebView from a local origin. JavaScript calls native code through Capacitor's <b>bridge</b>: each plugin has a JS API and a Java/Kotlin implementation.</p>
+
+<figure>
+<svg width="640" height="300" viewBox="0 0 640 300" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="11">
+  <rect x="10" y="10" width="620" height="280" rx="8" fill="#f3f6f9" stroke="#0f766e" stroke-width="1.5"/>
+  <text x="22" y="30" font-weight="700" fill="#0f766e">Android APK  (appId com.teamname.medisaathi)</text>
+  <!-- WebView -->
+  <rect x="25" y="45" width="300" height="150" rx="6" fill="#ffffff" stroke="#0f766e"/>
+  <text x="37" y="64" font-weight="700" fill="#1a2230">MainActivity → Capacitor BridgeActivity</text>
+  <rect x="40" y="75" width="270" height="108" rx="5" fill="#e6f4f2" stroke="#0f766e"/>
+  <text x="52" y="93" font-weight="700" fill="#0f766e">Android System WebView (Chromium)</text>
+  <text x="52" y="111" fill="#1a2230">origin: https://localhost</text>
+  <text x="52" y="127" fill="#1a2230">React app (assets/public ← client/dist)</text>
+  <text x="52" y="143" fill="#1a2230">Firestore SDK + IndexedDB offline cache</text>
+  <text x="52" y="159" fill="#1a2230">client/src/native/* wrappers</text>
+  <text x="52" y="175" fill="#5b6575">Capacitor JS bridge</text>
+  <!-- bridge arrow -->
+  <line x1="325" y1="130" x2="365" y2="130" stroke="#0f766e" stroke-width="2"/>
+  <polygon points="365,125 375,130 365,135" fill="#0f766e"/>
+  <line x1="335" y1="140" x2="375" y2="140" stroke="#0f766e" stroke-width="2"/>
+  <polygon points="335,135 325,140 335,145" fill="#0f766e"/>
+  <!-- plugins -->
+  <rect x="378" y="45" width="240" height="150" rx="6" fill="#ffffff" stroke="#0f766e"/>
+  <text x="390" y="64" font-weight="700" fill="#1a2230">Native plugins (Java/Kotlin)</text>
+  <text x="390" y="84">LocalNotifications → AlarmManager</text>
+  <text x="390" y="100">NativeBiometric → BiometricPrompt, Keystore</text>
+  <text x="390" y="116">SpeechRecognition → SpeechRecognizer</text>
+  <text x="390" y="132">PushNotifications → FCM (next step)</text>
+  <text x="390" y="148">Preferences → SharedPreferences</text>
+  <text x="390" y="164">Network → ConnectivityManager</text>
+  <text x="390" y="180">App, StatusBar → Activity, Window</text>
+  <!-- OS -->
+  <rect x="25" y="210" width="593" height="66" rx="6" fill="#fdf3e4" stroke="#b45309"/>
+  <text x="37" y="230" font-weight="700" fill="#b45309">Android OS + Google Play services</text>
+  <text x="37" y="248" fill="#1a2230">AlarmManager · NotificationManager · BiometricManager · Keystore (TEE/StrongBox) · Google speech</text>
+  <text x="37" y="264" fill="#1a2230">recognizer · FCM transport · Doze / App Standby · runtime permissions</text>
+</svg>
+<figcaption>Figure 1. Layers of the MediSaathi Android app. Screens are web; every OS capability goes through a plugin.</figcaption>
+</figure>
+
+<h2>Folder layout of <code>client/android/</code></h2>
+<p>Generated once by <code>npx cap add android</code> in sprint M4 and <b>committed to git</b> (PLAN §5), because we customise the manifest and resources by hand. Typical contents (names are Capacitor's defaults; confirm after generation):</p>
+<pre class="diagram">client/android/
+├─ app/
+│  ├─ build.gradle                 # app module: applicationId, versions, google-services hook
+│  ├─ google-services.json         # FCM config: NEXT STEP, not needed tonight; gitignored
+│  └─ src/main/
+│     ├─ AndroidManifest.xml       # permissions + &lt;queries&gt; block (we edit this)
+│     ├─ java/.../MainActivity.java# extends BridgeActivity, hosts the WebView
+│     ├─ assets/public/            # copy of client/dist, written by `cap sync` (not hand-edited)
+│     └─ res/
+│        ├─ drawable*/ic_stat_pill # monochrome small notification icon (we add this)
+│        ├─ mipmap*/               # launcher icons
+│        └─ values/strings.xml     # app name, etc.
+├─ build.gradle                    # root Gradle config
+├─ variables.gradle                # minSdk / targetSdk / compileSdk / library versions
+├─ capacitor.settings.gradle       # plugin modules, regenerated by `cap sync`
+└─ gradlew, gradle/                # Gradle wrapper</pre>
+
+<h2><code>capacitor.config.json</code> (PLAN §8.1)</h2>
+<pre><code>{
+  "appId": "com.teamname.medisaathi",
+  "appName": "MediSaathi",
+  "webDir": "dist",
+  "android": { "allowMixedContent": false },
+  "plugins": {
+    "LocalNotifications": { "smallIcon": "ic_stat_pill", "iconColor": "#0F766E" },
+    "PushNotifications": { "presentationOptions": ["alert", "sound"] }
+  }
+}</code></pre>
+<table class="compact">
+  <thead><tr><th>Key</th><th>Meaning on Android</th></tr></thead>
+  <tbody>
+    <tr><td><code>appId</code></td><td>Becomes the Android <code>applicationId</code> (package name). It must be unique on the device and on the Play Store, and (once FCM is added) match the package registered in Firebase for <code>google-services.json</code>. The plan still shows the placeholder <code>com.teamname.medisaathi</code>; verify the final value in M4.</td></tr>
+    <tr><td><code>appName</code></td><td>The label under the launcher icon ("MediSaathi"). i18n is cut in the prototype, so the in-app title is a plain English string.</td></tr>
+    <tr><td><code>webDir</code></td><td>Where Vite outputs the build (<code>client/dist</code>). <code>cap sync</code> copies it into <code>app/src/main/assets/public</code>.</td></tr>
+    <tr><td><code>android.allowMixedContent: false</code></td><td>The WebView refuses <code>http://</code> sub-resources on our <code>https://</code> page. Keeps all traffic encrypted.</td></tr>
+    <tr><td><code>LocalNotifications.smallIcon</code></td><td>The status-bar icon, a drawable resource named <code>ic_stat_pill</code>. Must be white-on-transparent (see §7.4).</td></tr>
+    <tr><td><code>LocalNotifications.iconColor</code></td><td>Accent tint for the notification (brand teal <code>#0F766E</code>).</td></tr>
+    <tr><td><code>PushNotifications.presentationOptions</code></td><td><span class="pill warn">Next step</span> How a push is shown when the app is in the foreground (alert + sound). Mainly used on iOS; on Android, foreground pushes go to the JS listener. Only relevant once FCM is added.</td></tr>
+  </tbody>
+</table>
+
+<h2>The WebView origin is <code>https://localhost</code></h2>
+<ul>
+  <li>Capacitor serves the bundled assets from a virtual host. On Android the default scheme is <code>https</code>, so the page origin is <code>https://localhost</code> (iOS uses <code>capacitor://localhost</code>).</li>
+  <li><b>Why it matters:</b> every <code>fetch</code> from the app to our API (through the cloudflared tunnel tonight; Cloud Run later) is a cross-origin request. The server's CORS allowlist must include <code>https://localhost</code>, or every API call from the phone fails, even though the web dashboard works. The prototype server allows <code>https://localhost</code>, <code>capacitor://localhost</code>, <code>http://localhost:5173</code>, <code>http://localhost</code> and any <code>*.trycloudflare.com</code> origin (the Firebase Hosting origins join the list when hosting moves to the cloud).</li>
+  <li>An <code>https</code> origin is a "secure context", which browsers require for IndexedDB persistence features, the Web Crypto API and microphone access.</li>
+  <li>Firebase Auth inside a WebView: we use <code>initializeAuth(app, { persistence: indexedDBLocalPersistence })</code> on native to avoid popup/redirect resolver problems in WebViews (PLAN §7.4). Email/password sign-in (D18) avoids Google sign-in WebView issues entirely.</li>
+</ul>
+
+<h2>How a code change reaches the phone</h2>
+<div class="flow">
+  <div class="step"><b>1. Edit</b>React code in <code>client/src</code></div><div class="arrow">→</div>
+  <div class="step"><b>2. Build</b><code>npm run build -w client</code> → <code>client/dist</code></div><div class="arrow">→</div>
+  <div class="step"><b>3. Sync</b><code>npx cap sync android</code> copies dist, updates plugins</div><div class="arrow">→</div>
+  <div class="step"><b>4. Gradle</b>Builds the APK (Android Studio or <code>cap run</code>)</div><div class="arrow">→</div>
+  <div class="step"><b>5. Install</b>Over USB with adb, or share the APK file</div>
+</div>
+<div class="callout key">
+  <span class="label">Key point</span>
+  <p>Web-only changes need steps 2 to 5. Adding or upgrading a plugin, or editing the manifest, also needs a <code>cap sync</code> and a full Gradle rebuild. Forgetting <code>cap sync</code> is the most common reason "my change doesn't show up on the phone".</p>
+</div>
+
+<!-- ================= 3 ================= -->
+<h1 id="s3" class="nobreak">3. Toolchain, build and install</h1>
+
+<h2>Laptop setup (Device/QA owner)</h2>
+<table>
+  <thead><tr><th>Tool</th><th>Purpose</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td>Node 20+ and npm</td><td>Build the web app, run the Capacitor CLI</td><td>Same as the rest of the repo (npm workspaces)</td></tr>
+    <tr><td>Android Studio</td><td>Opens <code>client/android</code>, runs Gradle, Logcat, APK Analyzer, device manager</td><td>Required version depends on the Capacitor/Gradle plugin version. <b>Verify in the Capacitor 8 (or 7) docs.</b></td></tr>
+    <tr><td>Android SDK + Platform-Tools</td><td>Compile SDK, <code>adb</code></td><td>Install the SDK platform that matches <code>compileSdkVersion</code> in <code>variables.gradle</code></td></tr>
+    <tr><td>JDK 21</td><td>Gradle builds</td><td>CLAUDE.md lists <b>JDK 21</b> as the M4 prerequisite. Verify it matches the Capacitor version chosen in M4 (Android Studio's bundled JBR also works if it is the right version).</td></tr>
+    <tr><td><code>adb</code></td><td>Install, logs, shell commands on the phone</td><td>Add <code>platform-tools</code> to <code>PATH</code></td></tr>
+    <tr><td>Chrome on the laptop</td><td><code>chrome://inspect</code> to debug the WebView</td><td>Works for debug builds</td></tr>
+    <tr><td>cloudflared <span class="pill">Prototype</span></td><td>HTTPS tunnel from the internet to the API on the laptop</td><td><code>cloudflared tunnel --url http://localhost:8080</code>; keep it running through the demo (§0.5)</td></tr>
+  </tbody>
+</table>
+
+<h2>Phone setup</h2>
+<ol>
+  <li>Settings → About phone → tap <b>Build number</b> seven times to unlock <b>Developer options</b>.</li>
+  <li>Developer options → turn on <b>USB debugging</b>. (Optionally "Stay awake" while charging during testing.)</li>
+  <li>Connect by USB and accept the "Allow USB debugging?" RSA fingerprint prompt. <code>adb devices</code> should list the phone as <code>device</code>, not <code>unauthorized</code>.</li>
+  <li>Enrol at least one fingerprint (or face) and set a screen lock, otherwise the biometric features have nothing to verify against.</li>
+  <li>Make sure the Google app / speech services are present and up to date, and that Gboard voice typing works (it is the voice fallback). Hindi (hi-IN) tests are a next step.</li>
+  <li>On Xiaomi, Oppo, Vivo, Realme, OnePlus phones: also allow <b>Install via USB</b> (often a separate toggle). On every phone, set the app's battery setting to "No restrictions" after install (see §6.5); the prototype has no onboarding prompt for this.</li>
+</ol>
+
+<h2>Everyday commands</h2>
+<table class="cmd">
+  <thead><tr><th>Command (run from the team folder unless noted)</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td>npm run build -w client</td><td>Vite production build into <code>client/dist</code></td></tr>
+    <tr><td>cd client &amp;&amp; npx cap sync android</td><td>Copies <code>dist</code> into the Android assets and updates native plugin dependencies</td></tr>
+    <tr><td>cd client &amp;&amp; npx cap run android</td><td>Builds and installs on a connected device or emulator (asks which target)</td></tr>
+    <tr><td>cd client &amp;&amp; npx cap open android</td><td>Opens the project in Android Studio</td></tr>
+    <tr><td>cd client &amp;&amp; npx cap run android -l --external</td><td>Live reload: the WebView loads the Vite dev server over your LAN IP; edits appear instantly</td></tr>
+    <tr><td>cd client/android &amp;&amp; ./gradlew assembleDebug</td><td>Command-line debug APK → <code>app/build/outputs/apk/debug/app-debug.apk</code></td></tr>
+    <tr><td>adb install -r app-debug.apk</td><td>Installs or updates the APK on the connected phone, keeping app data</td></tr>
+  </tbody>
+</table>
+
+<div class="callout warn">
+  <span class="label">Live reload caveat</span>
+  <p>Live reload serves the app from <code>http://&lt;laptop LAN IP&gt;:5173</code>, which is cleartext HTTP. The phone and laptop must be on the same Wi-Fi, and the page origin is no longer <code>https://localhost</code>, so the LAN origin must also be in the server's CORS list, and loading the page over cleartext needs a <b>debug-only</b> network security config. API calls themselves can still go to the HTTPS tunnel URL. Given the 8-hour clock, the safer route tonight is a normal build + <code>cap sync</code>, which is also what the judges will see. Never ship a cleartext config in a release build.</p>
+</div>
+
+<h2>Building the demo APK</h2>
+<ul>
+  <li>Android Studio → <b>Build → Generate APK(s)</b> (or <code>./gradlew assembleDebug</code>). A <b>debug</b> APK is fine for the demo (PLAN §14.3). It is signed with the auto-generated debug key.</li>
+  <li><span class="pill">Prototype</span> Install it on the <b>patient</b> phone (seeded account "Ramesh, 72"). The caregiver "Priya" uses the web dashboard on the laptop. <span class="pill warn">Next step</span> A second phone with the same APK as the caregiver, receiving FCM pushes.</li>
+  <li>The tunnel URL is baked in at build time: build the final APK in M8 against the tunnel that stays up for the demo (§0.5).</li>
+  <li>Each new build installed with <code>adb install -r</code> keeps data and granted permissions. A <b>fresh install</b> (uninstall first) is needed to test the permission requests from scratch.</li>
+  <li>Keep the last known-good APK file on the QA laptop as a fallback for demo time.</li>
+</ul>
+
+<h2>Build order on the 10 PM clock</h2>
+<p>Toolchain installed during <b>M1</b> (1:50–2:40 PM) → first APK on the phone in <b>M4</b> (5:00–5:30 PM) → reminders + biometric lock in <b>M6</b> (7:00–7:45 PM) → final APK in <b>M8</b> (8:45–9:20 PM), <b>code freeze 9:20</b> → two rehearsals and a backup recording until 10:00. The QA member installs each build and runs the prototype checklist (§13.1) after M4, M6 and M8. If a sprint overruns by more than 20 minutes, the slip rule cuts features in a fixed order (§14.4).</p>
+
+<!-- ================= 4 ================= -->
+<h1 id="s4" class="nobreak">4. AndroidManifest additions</h1>
+
+<p>The manifest declares what the app is allowed to ask for. Most plugins merge their own permissions into the final manifest at build time (Gradle's manifest merger), but we add and <b>verify</b> each one explicitly after <code>cap sync</code> (sprint M4). To see the merged result, open <code>AndroidManifest.xml</code> in Android Studio and click the <b>Merged Manifest</b> tab.</p>
+
+<pre><code>&lt;manifest ...&gt;
+  &lt;uses-permission android:name="android.permission.INTERNET" /&gt;
+  &lt;uses-permission android:name="android.permission.POST_NOTIFICATIONS" /&gt;
+  &lt;uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" /&gt;
+  &lt;uses-permission android:name="android.permission.USE_BIOMETRIC" /&gt;
+  &lt;uses-permission android:name="android.permission.RECORD_AUDIO" /&gt;
+
+  &lt;queries&gt;
+    &lt;intent&gt;
+      &lt;action android:name="android.speech.RecognitionService" /&gt;
+    &lt;/intent&gt;
+  &lt;/queries&gt;
+
+  &lt;application ...&gt; ... &lt;/application&gt;
+&lt;/manifest&gt;</code></pre>
+
+<table>
+  <thead><tr><th>Entry</th><th>Type</th><th>Why we need it</th></tr></thead>
+  <tbody>
+    <tr><td><code>INTERNET</code></td><td>Normal (granted at install)</td><td>Firestore sync and API calls through the tunnel (FCM later). Capacitor adds it by default.</td></tr>
+    <tr><td><code>POST_NOTIFICATIONS</code></td><td><b>Runtime</b> on Android 13 (API 33)+</td><td>Without it, no notification is shown at all: no reminders. <span class="pill">Prototype</span> requested by <code>native/init.js</code> on launch (M6). <span class="pill warn">Next step</span> an onboarding explainer first.</td></tr>
+    <tr><td><code>SCHEDULE_EXACT_ALARM</code></td><td>Special app access (Settings toggle) on Android 12 (API 31)+; <b>denied by default for new installs on Android 14 (API 34)+</b></td><td>Lets reminders fire at the exact minute instead of a batched "roughly then" window. See §5.2 and §6.</td></tr>
+    <tr><td><code>USE_BIOMETRIC</code></td><td>Normal</td><td>Needed to show <code>BiometricPrompt</code> for the app lock and the caregiver lock (and biometric login, next step).</td></tr>
+    <tr><td><code>RECORD_AUDIO</code></td><td><b>Runtime</b> (dangerous)</td><td>Voice input. Asked on the first mic tap, not during onboarding, so the user understands why.</td></tr>
+    <tr><td><code>&lt;queries&gt;</code> RecognitionService</td><td>Package visibility declaration (Android 11 / API 30+)</td><td>Since Android 11, apps can't see other installed apps unless they declare what they look for. Without this block, the speech plugin cannot find Google's recognition service and reports speech as unavailable.</td></tr>
+  </tbody>
+</table>
+
+<div class="callout danger">
+  <span class="label">Do not add USE_EXACT_ALARM</span>
+  <p><code>USE_EXACT_ALARM</code> (Android 13+) is granted automatically, but Google Play only allows it for apps whose core function is an alarm clock or calendar. We use <code>SCHEDULE_EXACT_ALARM</code> and ask the user, which is the Play-compliant route for a reminder app (decision D12). <code>USE_EXACT_ALARM</code> would only be acceptable in a sideloaded demo APK, and we deliberately don't depend on it.</p>
+</div>
+
+<h2>Other plugin-contributed manifest entries to expect</h2>
+<p>Check these in the Merged Manifest after <code>cap sync</code>; we don't hand-write them, but we should know why they are there:</p>
+<ul>
+  <li><b>Boot receiver</b> (<code>RECEIVE_BOOT_COMPLETED</code> and a receiver from the local-notifications plugin) to restore scheduled notifications after a phone restart.</li>
+  <li><b>Wake lock / vibrate</b> permissions used by notifications.</li>
+  <li><b>FCM service</b> declarations from the Firebase Messaging library, <i>only if</i> <code>@capacitor/push-notifications</code> is installed in M4 (push is a next step; verify which plugins M4 actually installs).</li>
+  <li><b>Network state</b> permission (<code>ACCESS_NETWORK_STATE</code>) for <code>@capacitor/network</code>.</li>
+</ul>
+<p class="muted small">Exact names vary by plugin version. If something is missing after sync (for example the boot receiver), note it as a follow-up rather than guessing; the §6.6 backstop (resync on launch) still covers reboots.</p>
+
+<!-- ================= 5 ================= -->
+<h1 id="s5" class="nobreak">5. Runtime permission flows (Android 13 / 14+)</h1>
+
+<p>Android has three kinds of permission relevant to us: <b>normal</b> (granted at install), <b>runtime</b> (a system dialog the user answers) and <b>special app access</b> (a toggle in Settings that the app can only link to). Elderly users get confused by surprise system dialogs, so the full design shows <b>our own explainer screen first</b>, in large text, and only then triggers the system prompt. In the 10 PM prototype the onboarding and explainer screens are cut: the app requests the permissions directly, and the Device/QA member makes sure they are granted on the demo phone.</p>
+
+<h2>5.1 Permission order: prototype now, onboarding next</h2>
+<p><span class="pill">Prototype</span> On launch and on resume, <code>native/init.js</code> checks and requests the notification permission, then checks the exact-alarm setting and, if it is off, opens the system "Alarms &amp; reminders" page (no explainer screen). Meal times are set in Profile. The microphone is requested on the first mic tap.</p>
+<p><span class="pill warn">Next step</span> The designed onboarding flow (PLAN §7.5):</p>
+<div class="flow">
+  <div class="step"><b>Language</b>English / हिंदी</div><div class="arrow">→</div>
+  <div class="step"><b>Consent</b>What we store, AI is not medical advice, explicit tick</div><div class="arrow">→</div>
+  <div class="step"><b>Notifications</b>Explainer → <code>POST_NOTIFICATIONS</code> dialog</div><div class="arrow">→</div>
+  <div class="step"><b>Exact alarms</b>Explainer → Settings screen → user flips toggle → back</div><div class="arrow">→</div>
+  <div class="step"><b>Meal times</b>Defaults, editable; they anchor the schedule</div>
+</div>
+<p>The microphone is <b>not</b> asked in onboarding. It is requested on the first mic tap, which is when the user understands why the app wants it.</p>
+
+<h2>5.2 Notification permission (Android 13+)</h2>
+<ul>
+  <li>Requested through the local-notifications plugin (<code>checkPermissions()</code>, then <code>requestPermissions()</code>).</li>
+  <li>Android shows the system dialog a limited number of times. After the user denies twice, Android stops showing it, and the only way back is the app's notification settings page.</li>
+  <li><b>If denied:</b> the design shows a persistent banner on Today, "Reminders are off. Tap to enable", which opens the settings (verify whether M6 includes the banner). We never silently assume reminders work.</li>
+</ul>
+
+<h2>5.3 Exact alarm access (Android 12+, default-denied on 14+)</h2>
+<ul>
+  <li>On Android 14+, new installs of apps targeting recent SDKs start with exact alarms <b>denied</b>. The user must enable "Alarms &amp; reminders" for the app in Settings.</li>
+  <li>The plugin exposes <code>checkExactNotificationSetting()</code> and <code>changeExactNotificationSetting()</code>. The second one opens the system "Alarms &amp; reminders" page for our app. The user flips the toggle and presses back.</li>
+  <li><b>We re-check on every launch and every resume</b> (<code>native/init.js</code>). Two reasons: the user can revoke it at any time in Settings, and <b>when it is revoked, Android cancels the app's pending exact alarms</b>. On the next resume we notice and request it again (the explainer screen is a next step), and once granted, <code>syncReminders()</code> reschedules everything from Firestore's local cache.</li>
+</ul>
+
+<h2>5.4 Microphone (runtime, on first use)</h2>
+<ul>
+  <li>The speech plugin's <code>requestPermissions()</code> shows the standard microphone dialog. Android 11+ also offers "Only this time".</li>
+  <li><b>If denied:</b> a toast explains, focus stays in the text box, and the user can type. The assistant works without voice.</li>
+</ul>
+
+<h2>5.5 What if the user denies everything?</h2>
+<table class="compact">
+  <thead><tr><th>Denied</th><th>Effect</th><th>How the app responds</th></tr></thead>
+  <tbody>
+    <tr><td>Notifications</td><td>No reminders shown</td><td>The in-app Today list still works. Designed: a persistent red banner on Today with a deep link to settings (verify in M6). Demo phone: granted beforehand.</td></tr>
+    <tr><td>Exact alarms</td><td>Reminders may be inexact, or not scheduled exactly, depending on plugin behaviour</td><td>Re-requested (settings page opened) on every launch/resume until granted; explainer screen is a next step. (Verify on the device what the plugin does without the permission.)</td></tr>
+    <tr><td>Microphone</td><td>No voice</td><td>Toast + typing</td></tr>
+    <tr><td>Biometrics not enrolled</td><td>No fingerprint</td><td>Device PIN/pattern fallback if the plugin call allows it (verify in M6); otherwise the lock toggle stays off</td></tr>
+  </tbody>
+</table>
+
+<div class="callout ok">
+  <span class="label">Design principle</span>
+  <p>Explain → ask → verify → keep re-checking. Permissions on Android are not "set once". The app treats them as state that can change while it is in the background.</p>
+</div>
+
+<!-- ================= 6 ================= -->
+<h1 id="s6" class="nobreak">6. Making reminders reliable: exact alarms, Doze, OEMs</h1>
+
+<p>This is the most important Android topic for MediSaathi. A medicine reminder that arrives 40 minutes late, or not at all because the phone was asleep, defeats the product. Judges who know Android will ask about it.</p>
+
+<h2>6.1 Why local notifications, not server push, for reminders (D11)</h2>
+<ul>
+  <li>Local notifications are scheduled <b>on the phone</b> with the Android alarm system. They fire with <b>no network, no server and the app killed</b>.</li>
+  <li>Server-scheduled push needs the phone to be online at that minute and the server to be up. An elderly patient in a village with weak signal would miss doses.</li>
+  <li>In the full design, FCM push is used only for the <b>caregiver</b> (missed dose, refill), where a delay of minutes is acceptable <span class="pill warn">Next step</span>. In the prototype the caregiver sees missed doses live on the web dashboard.</li>
+</ul>
+
+<h2>6.2 How Android fires a scheduled notification</h2>
+<div class="flow">
+  <div class="step"><b>App</b><code>LocalNotifications.schedule({ at, allowWhileIdle: true })</code></div><div class="arrow">→</div>
+  <div class="step"><b>Plugin</b>Stores the notification and registers an <code>AlarmManager</code> exact alarm</div><div class="arrow">→</div>
+  <div class="step"><b>OS</b>At the time, wakes a broadcast receiver of the plugin, even if the app process is dead</div><div class="arrow">→</div>
+  <div class="step"><b>Plugin</b>Builds the notification on the <code>dose</code> channel with the Taken action</div>
+</div>
+<p><b>Exact</b> alarms fire at the requested time. <b>Inexact</b> alarms can be batched by the OS and delivered later to save battery. <code>allowWhileIdle: true</code> asks the plugin to use the "allow while idle" variant (<code>setExactAndAllowWhileIdle</code>), which may fire even when the device is in Doze.</p>
+
+<h2>6.3 Doze and App Standby, in plain words</h2>
+<table>
+  <thead><tr><th>Mode</th><th>When</th><th>What it restricts</th><th>Our mitigation</th></tr></thead>
+  <tbody>
+    <tr><td><b>Doze</b></td><td>Screen off, unplugged, stationary for a while</td><td>Defers network, jobs and ordinary alarms to short maintenance windows</td><td><code>allowWhileIdle</code> alarms are allowed to fire during Doze. Android rate-limits how often an app's while-idle alarms can fire, so two alarms a few minutes apart may be slightly delayed; acceptable for reminders, and verified on the device.</td></tr>
+    <tr><td><b>App Standby buckets</b></td><td>App not used recently</td><td>Limits jobs/alarms for rarely used apps</td><td>Exact alarms granted via <code>SCHEDULE_EXACT_ALARM</code> are not throttled the same way as inexact ones; the patient opens the app daily anyway</td></tr>
+    <tr><td><b>Network in Doze</b></td><td>Same as Doze</td><td>No network for the app</td><td>Irrelevant to reminders (local). Firestore writes from "Taken" are queued and sync later.</td></tr>
+  </tbody>
+</table>
+
+<h2>6.4 The alarm cap: why 400</h2>
+<ul>
+  <li>Android limits how many alarms a single app can have registered (around 500). Going over throws an error and new alarms aren't scheduled.</li>
+  <li><span class="pill">Prototype</span> Each dose uses <b>one</b> notification (the reminder). <span class="pill warn">Next step</span> A second, 30-minute follow-up ("Did you take Telma 40?") doubles that.</li>
+  <li>We cap at <code>MAX_SCHEDULED_NOTIFICATIONS = 400</code>, sorted by time, so the earliest ones always get scheduled. Example: 4 medicines × 2 times a day × 7 days = 56 doses = 56 notifications tonight (112 with follow-ups), well under the cap.</li>
+  <li><span class="pill">Prototype</span> Dose events for 7 days are generated when a medicine is saved or an AI proposal approved, and <code>syncReminders()</code> re-runs on launch, on resume and when the dose list changes. <span class="pill warn">Next step</span> The rolling top-up that extends the 7-day window on every launch is cut, which is fine for a demo but must return before real use.</li>
+</ul>
+
+<h2>6.5 OEM battery savers (Xiaomi, Oppo, Vivo, Realme, OnePlus, Samsung)</h2>
+<p>Many Android manufacturers add aggressive battery managers on top of stock Android. They can stop background work, block auto-start and sometimes treat swiping the app away as a force stop. This is a known risk in PLAN §19 (likelihood: medium).</p>
+<ul>
+  <li><b>Mitigation 1:</b> <span class="pill">Prototype</span> on the demo phone the Device/QA member sets the battery setting to "No restrictions" / "Unrestricted" and allows <b>Autostart</b> by hand. <span class="pill warn">Next step</span> onboarding asks every user to do this, with a deep link.</li>
+  <li><b>Mitigation 2:</b> the real-phone test (app killed, screen off, airplane mode) is the M6 verify step, a hard gate before we trust the feature.</li>
+  <li><b>Mitigation 3:</b> the server's missed-dose check is the safety net. In the prototype it runs inside the API process every 60 seconds; if a dose isn't marked within the 30-minute grace period, a red alert appears live on the caregiver dashboard. <span class="pill warn">Next step</span> The same alert also goes out as an FCM push.</li>
+</ul>
+
+<h2>6.6 Killed app, force stop and reboot</h2>
+<table>
+  <thead><tr><th>Situation</th><th>What Android does</th><th>Result for MediSaathi</th></tr></thead>
+  <tbody>
+    <tr><td>App swiped away from Recents (stock Android)</td><td>Process killed; alarms stay registered</td><td>Reminders still fire. This is the "app killed" test.</td></tr>
+    <tr><td>App killed by the OS for memory</td><td>Same as above</td><td>Reminders still fire</td></tr>
+    <tr><td><b>Force stop</b> from Settings → Apps</td><td>Android cancels the app's alarms and blocks its receivers until the user opens it again</td><td>Reminders stop until the next launch, which re-syncs. Some OEMs do this on swipe; hence §6.5.</td></tr>
+    <tr><td>Phone reboot</td><td>All alarms are cleared by the OS</td><td>The local-notifications plugin re-registers its stored notifications on boot. If that fails on the test device, <code>syncReminders()</code> restores everything on the next launch (PLAN §8.2.7).</td></tr>
+    <tr><td>Exact-alarm permission revoked</td><td>Pending exact alarms are cancelled</td><td>Detected on resume; settings page re-opened (explainer is a next step); resync after re-grant</td></tr>
+    <tr><td>App updated (new APK)</td><td>Alarms normally survive an update</td><td>Resync on launch anyway</td></tr>
+    <tr><td>Time zone or clock change</td><td>Alarms are absolute UTC instants</td><td>Dose times are generated for the user's timezone (default Asia/Kolkata) and stored as UTC timestamps, so the instant stays correct</td></tr>
+  </tbody>
+</table>
+
+<div class="callout say">
+  <span class="label">Say this</span>
+  <p>"Reminders don't depend on our server. They're exact Android alarms set on the phone with the allow-while-idle flag, so they fire in Doze and with the app closed. We re-check the exact-alarm permission on every launch because Android 14 denies it by default and revoking it deletes the alarms. Every launch re-syncs from the local database as a backstop. If a reminder still fails, the server's missed-dose check shows a red alert on the caregiver's dashboard after 30 minutes."</p>
+</div>
+
+<!-- ================= 7 ================= -->
+<h1 id="s7" class="nobreak">7. Notifications on Android: channels, actions, icons</h1>
+
+<h2>7.1 Notification channels (Android 8 / API 26+)</h2>
+<p>Since Android 8, every notification must belong to a <b>channel</b>. The channel fixes the importance, sound and vibration, and the <b>user</b> controls each channel separately in Settings. Once created, the app cannot raise a channel's importance; only the user can change it. So we choose the levels carefully up front.</p>
+<table>
+  <thead><tr><th>Channel id</th><th>Name shown in Settings</th><th>Importance</th><th>Used for</th><th>Created by</th></tr></thead>
+  <tbody>
+    <tr><td><code>dose</code> <span class="pill">Prototype</span></td><td>Medicine reminders</td><td>5 (highest), vibration, default sound</td><td>The dose reminder at the scheduled time</td><td><code>native/notifications.js</code> on startup (M6)</td></tr>
+    <tr><td><code>followup</code> <span class="pill warn">Next step</span></td><td>(follow-ups)</td><td>4 (high)</td><td>"Did you take Telma 40?" 30 minutes later</td><td><code>native/notifications.js</code></td></tr>
+    <tr><td><code>alerts</code> <span class="pill warn">Next step</span></td><td>Caregiver alerts</td><td>5</td><td>FCM pushes: missed dose, low stock</td><td><code>native/push.js</code></td></tr>
+  </tbody>
+</table>
+<p>High importance channels make a sound and can appear as a <b>heads-up</b> notification (the banner that drops down over the current app), which is what an elderly user needs to notice a reminder. Capacitor's importance scale is 1–5; Android treats the top levels as "high".</p>
+
+<h2>7.2 What a reminder looks like</h2>
+<div class="grid2">
+  <div class="card">
+    <h4>Reminder (channel <code>dose</code>) <span class="pill">Prototype</span></h4>
+    <p><b>Time for Telma 40</b><br>1 tablet · after food</p>
+    <p>[ Taken ] <span class="muted">(+ [ Snooze 10 min ] as a next step)</span></p>
+    <p class="small muted">id = notificationId(doseEventId), extra = { doseEventId, uid, medId }</p>
+  </div>
+  <div class="card">
+    <h4>Follow-up at +30 min (channel <code>followup</code>) <span class="pill warn">Next step</span></h4>
+    <p><b>Did you take Telma 40?</b></p>
+    <p>[ Taken ] [ Snooze 10 min ]</p>
+    <p class="small muted">id = notificationId(doseEventId + ':f'); cancelled when the dose is marked taken</p>
+  </div>
+</div>
+
+<h2>7.3 Action buttons: how a tap gets back to our code</h2>
+<ul>
+  <li>At startup the app registers an <b>action type</b> <code>DOSE</code>. In the prototype it has one action, <code>taken</code>; the design adds <code>snooze</code> as a next step. Each scheduled reminder references <code>actionTypeId: 'DOSE'</code>.</li>
+  <li>When the user taps a button, Android delivers a <code>PendingIntent</code> to the plugin. The plugin brings up our activity (starting the app if it was killed) and fires the JS event <code>localNotificationActionPerformed</code> with the <code>actionId</code> and the notification's <code>extra</code>.</li>
+  <li>The JS handler (Doc 06) calls <code>markDose(uid, doseEventId, 'taken', 'notification')</code>: a batched Firestore write that also decrements stock, then cancels the dose's notification and runs the refill check (the client writes a refill alert when stock reaches the threshold). Offline, the write is queued in the local cache and syncs later.</li>
+  <li><span class="pill warn">Next step</span> <code>snooze</code> schedules a one-off reminder 10 minutes later. A tap on the notification body opens the app (navigating straight to the dose is a nice-to-have; verify what M6 does).</li>
+  <li><b>To verify on the device:</b> whether tapping an action briefly opens the app UI. On Android, the plugin routes actions through the activity so the JS runtime can execute; the QA member should confirm the experience on the test phone.</li>
+</ul>
+
+<h2>7.4 The small icon <code>ic_stat_pill</code></h2>
+<ul>
+  <li>Android draws the status-bar icon as a <b>silhouette</b>: only the alpha channel is used. A full-colour icon turns into a white square. The icon must be white shapes on a transparent background.</li>
+  <li>Create it in Android Studio: <b>File → New → Image Asset → Notification Icons</b>, name <code>ic_stat_pill</code>. This generates the density variants under <code>res/drawable-*</code>.</li>
+  <li><code>iconColor: #0F766E</code> tints the icon and accents inside the expanded notification.</li>
+  <li>M4 adds a placeholder; the UX member can replace the artwork later.</li>
+</ul>
+
+<h2>7.5 Notification IDs must be 32-bit integers</h2>
+<p>Android identifies notifications by an <code>int</code>. Our dose IDs are strings like <code>telma40_20261205_0830</code>, so <code>shared/src/ids.js</code> hashes them with djb2 and masks with <code>&amp; 0x7fffffff</code> to get a stable, positive 31-bit number. The same dose always maps to the same notification ID, so re-syncing never creates duplicates and we can cancel the exact notification later.</p>
+
+<!-- ================= 8 ================= -->
+<h1 id="s8" class="nobreak">8. Biometrics: app lock now, Keystore login next</h1>
+
+<p>The brief asks for <b>biometric login</b>, and the elderly scenario asks for a <b>caregiver lock</b>. Both use <code>@capgo/capacitor-native-biometric</code>, wrapped in <code>native/biometric.js</code> (Doc 06). <span class="pill">Prototype</span> The 10 PM build delivers the <b>biometric app lock</b> (after 2 minutes in the background) and the <b>lock before delete and approve</b>, using <code>verifyIdentity</code> only. <span class="pill warn">Next step</span> Biometric <i>login</i> with credentials in the Keystore (§0.6).</p>
+
+<h2>8.1 Android building blocks</h2>
+<table>
+  <thead><tr><th>Component</th><th>What it is</th></tr></thead>
+  <tbody>
+    <tr><td><b>BiometricPrompt</b></td><td>The standard system dialog for fingerprint/face. The OS draws it, so the app never sees biometric data; it only gets "success" or "failure".</td></tr>
+    <tr><td><b>BIOMETRIC_STRONG</b> (Class 3)</td><td>Sensors secure enough to unlock Keystore keys (most fingerprint sensors)</td></tr>
+    <tr><td><b>BIOMETRIC_WEAK</b> (Class 2)</td><td>Less secure sensors, e.g. many 2D face unlocks. Can verify presence but can't unlock crypto keys.</td></tr>
+    <tr><td><b>DEVICE_CREDENTIAL</b></td><td>The phone's PIN, pattern or password as an alternative. We allow it for the caregiver lock, so a user without fingerprints (or with worn fingertips, common in elderly users) can still pass.</td></tr>
+    <tr><td><b>Android Keystore</b></td><td>A system service that keeps cryptographic keys in secure hardware (TEE, or StrongBox on some phones). Keys can't be exported, and can be bound to user authentication.</td></tr>
+  </tbody>
+</table>
+
+<h2>8.2 What we use biometrics for</h2>
+<table>
+  <thead><tr><th>Feature</th><th>Flow</th></tr></thead>
+  <tbody>
+    <tr><td><b>Enable</b> <span class="pill">Prototype</span> (Profile toggle)</td><td><code>verifyIdentity</code> → save a <code>biometricEnabled</code> flag on the device. No credentials are stored in the prototype. <span class="pill warn">Next step</span> also <code>setCredentials({ username: email, password, server: 'medisaathi' })</code> and the "Use fingerprint next time?" offer after login.</td></tr>
+    <tr><td><b>App lock</b> <span class="pill">Prototype</span></td><td>After <b>2 minutes</b> in the background, the session locks. On resume the unlock prompt (<code>verifyIdentity</code>) appears; success unlocks.</td></tr>
+    <tr><td><b>Biometric login</b> <span class="pill warn">Next step</span></td><td>Signed out but credentials exist → <code>verifyIdentity</code> → <code>getCredentials</code> → Firebase <code>signInWithEmailAndPassword</code></td></tr>
+    <tr><td><b>Caregiver lock</b> <span class="pill">Prototype</span></td><td><code>requireUnlock()</code> before <b>deleting a medicine</b> and <b>approving an AI proposal</b>. The design also covers editing medicines, turning reminders off and changing meal times (medicine edit is not in the prototype). Device credential fallback: verify in M6.</td></tr>
+    <tr><td><b>Disable / logout</b></td><td>Prototype: clear the flag. <span class="pill warn">Next step</span> <code>deleteCredentials({ server })</code>; logout also cancels all notifications.</td></tr>
+  </tbody>
+</table>
+
+<h2>8.3 How the credential is protected <span class="pill warn">Next step</span></h2>
+<p>This applies only once biometric login is added; the prototype stores no credential. The plugin protects the stored credential with a key held in the Android Keystore, so the stored value is useless without the device's secure hardware and a successful biometric check. (Confirm the exact storage details in the plugin source for the version we install, in case judges ask "where exactly is it stored?".)</p>
+
+<div class="callout warn">
+  <span class="label">Honest trade-off (PLAN §8.3, noted for judges)</span>
+  <p>We store the user's <b>password</b>, encrypted and gated by biometrics in the Keystore, rather than a refresh token. It is simple and secure enough for a demo, because the secret never leaves secure hardware unencrypted and never leaves the device. A production app would use a token-based approach (for example, a device-bound key or a refresh token) so that the password itself is never stored.</p>
+</div>
+
+<h2>8.4 Edge cases to check on the device</h2>
+<ul>
+  <li><b>New fingerprint enrolled</b> (relevant to biometric login, next step): Keystore keys bound to biometrics are commonly invalidated when a new fingerprint is added (an Android security default). Expect biometric login to fail until the user signs in with the password and re-enables it. Verify how the plugin reports this.</li>
+  <li><b>No biometrics enrolled:</b> <code>isAvailable()</code> decides whether the toggle shows; the device credential still works for the caregiver lock.</li>
+  <li><b>Too many failed attempts:</b> the OS locks biometrics temporarily; the prompt offers the PIN.</li>
+  <li><b>Web:</b> the plugin is a mock that always succeeds, so on web <code>requireUnlock</code> is a no-op and the toggle is hidden. The caregiver web view is read-only anyway.</li>
+  <li><b>Demo timing:</b> the lock triggers after 2 minutes in the background, so during the demo, background the app before the slot starts (or wait 2 minutes) to show the unlock prompt on resume.</li>
+</ul>
+
+<!-- ================= 9 ================= -->
+<h1 id="s9" class="nobreak">9. Push notifications with FCM <span class="pill warn">Next step</span></h1>
+
+<div class="callout warn">
+  <span class="label">Not in the 10 PM prototype</span>
+  <p>FCM push was cut when the deadline moved (PLAN §0). It needs <code>google-services.json</code> and the Firebase Messaging setup, server-side send code with token management, and a second phone for the demo. Tonight, local notifications cover the patient's reminders and the caregiver sees missed doses live on the dashboard. Everything below is the ready design, so we can answer "how would push work?" precisely. Adding it is roughly: download <code>google-services.json</code> → install <code>@capacitor/push-notifications</code> → <code>native/push.js</code> → <code>services/fcm.js</code> + call it from the missed-dose check → install the APK on a caregiver phone.</p>
+</div>
+
+<h2>9.1 Setup</h2>
+<ol>
+  <li>The Cloud/DevOps member registers an Android app in the Firebase project with the <b>same package name</b> as <code>appId</code>, and downloads <code>google-services.json</code>.</li>
+  <li>The file goes in <code>client/android/app/</code>. It is <b>gitignored</b> (CLAUDE.md safety rules).</li>
+  <li>Capacitor's Android template applies the <b>Google Services Gradle plugin</b> only when that file is present. Without it, the app still builds, but push registration fails. That is why the prototype can skip it entirely.</li>
+</ol>
+
+<h2>9.2 Token lifecycle</h2>
+<div class="flow">
+  <div class="step"><b>Login (native)</b><code>requestPermissions()</code> → <code>register()</code></div><div class="arrow">→</div>
+  <div class="step"><b>FCM</b>Issues a registration token for this app install</div><div class="arrow">→</div>
+  <div class="step"><b>App</b><code>arrayUnion</code> into <code>users/{uid}.fcmTokens</code></div><div class="arrow">→</div>
+  <div class="step"><b>Logout</b><code>arrayRemove</code> the token</div>
+</div>
+
+<h2>9.3 Sending (server side, for context)</h2>
+<ul>
+  <li><code>services/fcm.js</code> calls <code>messaging().sendEachForMulticast</code> with <code>android: { priority: 'high', notification: { channelId: 'alerts' } }</code>.</li>
+  <li><b>High priority</b> lets the message wake a dozing device promptly; it is meant for user-visible, time-sensitive messages, which missed-dose alerts are.</li>
+  <li>Because the message carries a <code>notification</code> payload, Android's system tray shows it even when the app is closed, using the <code>alerts</code> channel.</li>
+  <li>Tokens that come back as <code>registration-token-not-registered</code> (uninstalled app, cleared data) are pruned from Firestore.</li>
+  <li>Tapping the push fires <code>pushNotificationActionPerformed</code>; we read <code>data.patientUid</code> and open that patient's view.</li>
+</ul>
+
+<h2>9.4 Requirements on the phone</h2>
+<ul>
+  <li>FCM needs <b>Google Play services</b>. Phones without them (some Huawei models, de-Googled ROMs) won't get pushes. Reminders still work because they are local.</li>
+  <li>Push display also depends on <code>POST_NOTIFICATIONS</code> being granted (Android 13+).</li>
+  <li>Once added, the caregiver phone runs the <b>same APK</b> logged in as the caregiver "Priya". In tonight's demo, Priya uses the web dashboard only.</li>
+</ul>
+
+<!-- ================= 10 ================= -->
+<h1 id="s10" class="nobreak">10. Speech recognition on Android</h1>
+
+<p>Voice input is a challenge requirement ("Voice Inputs via mobile"). The plugin is <code>@capacitor-community/speech-recognition</code>, wrapped by <code>native/voice.js</code>. <span class="pill">Prototype</span> English (en-IN) through the native plugin; if the plugin has to be cut (fourth on the slip list), the <b>Gboard keyboard mic</b> types into the same text box, so voice input still works. <span class="pill warn">Next step</span> Hindi (hi-IN).</p>
+
+<h2>10.1 How it works</h2>
+<ul>
+  <li>Android's <code>SpeechRecognizer</code> API talks to a <b>RecognitionService</b> provided by another app, normally Google's. Our app sends audio to that service and gets text back. Quality depends on the Google recognizer on the device and whether the language pack is available offline.</li>
+  <li>Android 11+ package visibility means we must declare the <code>&lt;queries&gt;</code> block for <code>android.speech.RecognitionService</code> (§4), or the service is invisible to us.</li>
+  <li>Flow: <code>available()</code> → <code>requestPermissions()</code> (microphone) → <code>start({ language, maxResults: 1, prompt, partialResults: false, popup: true })</code> → returns <code>{ matches: [...] }</code>.</li>
+</ul>
+
+<h2>10.2 Two Android quirks we designed around</h2>
+<table>
+  <thead><tr><th>Quirk</th><th>Our choice</th></tr></thead>
+  <tbody>
+    <tr><td><code>getSupportedLanguages()</code> does not work on Android 13+</td><td>Locale codes are hardcoded: <code>en-IN</code> for English (prototype), <code>hi-IN</code> for Hindi (next step)</td></tr>
+    <tr><td>Partial (streaming) results don't work together with the Google popup UI</td><td><code>popup: true</code> + <code>partialResults: false</code>, the reliable combination on Android. The popup also gives elderly users a familiar "listening" screen.</td></tr>
+  </tbody>
+</table>
+
+<h2>10.3 Trust: the transcript is always editable</h2>
+<p>The recognised text lands in the assistant's text box; it is <b>not</b> sent automatically. The user can correct "glyco met" before sending, and the server's fuzzy drug search (threshold 0.35) tolerates the remaining voice mistakes. This is part of the "trust &amp; control" story.</p>
+
+<h2>10.4 Risk: speech on Capacitor 8</h2>
+<p>The speech plugin is the plugin most likely to lag behind a new Capacitor major version. In M4 we read its npm peer dependencies before choosing Capacitor 8 or 7, and move the <b>whole</b> project to Capacitor 7 if it doesn't support 8 (§14.2). If it still misbehaves on the phone, the slip rule drops the native plugin and keeps the keyboard mic. On desktop Chrome the Web Speech API is used instead, and the mic is hidden if unsupported.</p>
+
+<!-- ================= 11 ================= -->
+<h1 id="s11" class="nobreak">11. Networking, transport security, status bar and dark mode</h1>
+
+<h2>11.1 Transport security</h2>
+<ul>
+  <li><b>HTTPS only.</b> In the prototype the API runs on the lead's laptop and the phone reaches it through a <b>cloudflared HTTPS tunnel</b> (<code>*.trycloudflare.com</code>); Cloud Run (HTTPS by default) is the post-hackathon home. Firebase Auth and Firestore talk directly to Google over TLS.</li>
+  <li><b>No cleartext in release.</b> Modern Android targets block cleartext HTTP by default. We keep it that way.</li>
+  <li><code>allowMixedContent: false</code> keeps the WebView from loading <code>http://</code> resources on our <code>https://localhost</code> page.</li>
+  <li>Because the tunnel is HTTPS, the prototype needs <b>no cleartext or LAN-IP network config</b>. A cleartext network security config would only ever be acceptable in a debug build for live reload, never in a release manifest.</li>
+  <li>The Firebase web config (API key, project ID) in the bundle is public by design; access is controlled by Firestore security rules and server-side ID-token checks. The Groq key is never in the APK.</li>
+</ul>
+
+<h2>11.2 Online / offline detection</h2>
+<ul>
+  <li><code>@capacitor/network</code> uses Android's <code>ConnectivityManager</code> and fires a status-change event. It drives the <code>OfflineBanner</code> and disables online-only features (assistant, caregiver invite). On web, <code>navigator.onLine</code> is used. Note: "online" means the phone has internet, not that the tunnel is up; a dead tunnel shows as an API error (§0.5).</li>
+  <li>Offline, the Firestore SDK serves reads from its IndexedDB cache inside the WebView and queues writes. Reminders are unaffected.</li>
+  <li><b>Note:</b> WebView storage belongs to the app's private data. "Clear storage" in Settings wipes the cache, the auth session and the queued writes; the scheduled alarms are separate OS state.</li>
+</ul>
+
+<h2>11.3 Status bar and dark mode</h2>
+<ul>
+  <li>Theme options: system / light / dark, plus large text. The <code>dark</code> class on <code>&lt;html&gt;</code> switches the CSS variables.</li>
+  <li><code>@capacitor/status-bar</code> sets the status bar background and icon style to match the theme on boot and whenever the theme changes, so dark mode doesn't leave a white strip at the top.</li>
+  <li>"System" follows <code>prefers-color-scheme</code>, which the WebView maps from Android's system dark theme.</li>
+  <li><b>To verify:</b> recent Android versions push apps towards edge-to-edge layouts, where the status bar is drawn over app content. Check on the test phone that the status bar colour and top padding look right in both themes.</li>
+</ul>
+
+<!-- ================= 12 ================= -->
+<h1 id="s12" class="nobreak">12. Debugging toolkit</h1>
+
+<h2>12.1 Debug the WebView with Chrome DevTools</h2>
+<ol>
+  <li>Install a <b>debug</b> build on the phone and connect USB.</li>
+  <li>On the laptop, open <code>chrome://inspect/#devices</code> in Chrome.</li>
+  <li>Under the phone, find the WebView for MediSaathi and click <b>inspect</b>.</li>
+  <li>You get the full DevTools: console, network (including Firestore and API calls), Application tab (IndexedDB cache, localStorage), and performance.</li>
+</ol>
+<p>Capacitor enables WebView debugging in debug builds. Release builds should not be inspectable.</p>
+
+<h2>12.2 Native logs with Logcat</h2>
+<ul>
+  <li>Android Studio → Logcat, filter by our package (<code>package:mine</code>) or by tag <code>Capacitor</code>, or plugin tags.</li>
+  <li>Command line: <code>adb logcat | grep -i -E "capacitor|medisaathi"</code>.</li>
+  <li>Plugin exceptions (missing permission, alarm limit, biometric errors) appear here, not in the JS console.</li>
+</ul>
+
+<h2>12.3 Handy adb commands</h2>
+<table class="cmd">
+  <thead><tr><th>Command</th><th>Use</th></tr></thead>
+  <tbody>
+    <tr><td>adb devices</td><td>Is the phone connected and authorised?</td></tr>
+    <tr><td>adb install -r app-debug.apk</td><td>Install/upgrade, keep data</td></tr>
+    <tr><td>adb uninstall &lt;appId&gt;</td><td>Clean slate for onboarding tests</td></tr>
+    <tr><td>adb shell dumpsys alarm | grep &lt;appId&gt;</td><td>List our registered alarms: are tonight's reminders actually scheduled?</td></tr>
+    <tr><td>adb shell dumpsys battery unplug</td><td>Pretend the phone is unplugged (needed before forcing Doze)</td></tr>
+    <tr><td>adb shell dumpsys deviceidle force-idle</td><td>Force Doze now, to test that reminders still fire</td></tr>
+    <tr><td>adb shell dumpsys deviceidle unforce</td><td>Leave forced Doze</td></tr>
+    <tr><td>adb shell dumpsys battery reset</td><td>Restore real battery state</td></tr>
+    <tr><td>adb shell am set-standby-bucket &lt;appId&gt; rare</td><td>Simulate a rarely used app (App Standby)</td></tr>
+    <tr><td>adb shell pm revoke &lt;appId&gt; android.permission.POST_NOTIFICATIONS</td><td>Test the "Reminders are off" banner</td></tr>
+    <tr><td>adb shell am force-stop &lt;appId&gt;</td><td>Simulate a force stop (alarms are cancelled until next launch)</td></tr>
+    <tr><td>adb reboot</td><td>Reboot test</td></tr>
+  </tbody>
+</table>
+<p class="small muted">These are standard Android developer commands. Exact output formats vary by Android version; treat them as handy tools, not as part of the app.</p>
+
+<h2>12.4 Common problems and fixes</h2>
+<table class="compact">
+  <thead><tr><th>Symptom</th><th>Likely cause</th><th>Fix</th></tr></thead>
+  <tbody>
+    <tr><td>Change not visible on phone</td><td>Forgot build or <code>cap sync</code></td><td><code>npm run build -w client &amp;&amp; npx cap sync android</code>, reinstall</td></tr>
+    <tr><td>All API calls fail on phone, work on web</td><td>CORS allowlist missing <code>https://localhost</code></td><td>Add it to <code>CORS_ORIGINS</code> and restart the server</td></tr>
+    <tr><td>API calls fail on the phone after a laptop or tunnel restart</td><td>New <code>*.trycloudflare.com</code> URL; the APK has the old one baked in</td><td>Update <code>VITE_API_BASE_URL</code>, rebuild, <code>cap sync</code>, reinstall (§0.5)</td></tr>
+    <tr><td>API calls fail during live reload</td><td>Cleartext / LAN origin not allowed</td><td>Use the HTTPS tunnel URL for the API and add the LAN origin to CORS, or skip live reload</td></tr>
+    <tr><td><code>cap add android</code> / Gradle fails with a Java error</td><td>Wrong JDK on <code>JAVA_HOME</code></td><td>Point <code>JAVA_HOME</code> at JDK 21 (verify the version Capacitor needs)</td></tr>
+    <tr><td>Notification shows as a white square</td><td>Small icon not monochrome</td><td>Regenerate <code>ic_stat_pill</code> via Image Asset → Notification Icons</td></tr>
+    <tr><td>Reminder late by many minutes</td><td>Exact alarm permission off, or OEM battery saver</td><td>Check Settings → Alarms &amp; reminders; set battery to "No restrictions"</td></tr>
+    <tr><td>Reminders gone after revoke/force stop</td><td>Android cancelled them</td><td>Open the app: init re-checks and resyncs</td></tr>
+    <tr><td>Speech says unavailable</td><td>Missing <code>&lt;queries&gt;</code> block, or no Google recognizer</td><td>Check merged manifest; update Google app</td></tr>
+    <tr><td>(Next step) Push token never arrives</td><td>No <code>google-services.json</code>, wrong package name, no Play services</td><td>Re-download for the right appId; rebuild</td></tr>
+    <tr><td>(Next step) Biometric login fails after adding a finger</td><td>Keystore key invalidated</td><td>Sign in with password, re-enable fingerprint</td></tr>
+    <tr><td><code>npm install</code> fails with peer-dependency errors</td><td>A plugin doesn't support the chosen Capacitor major</td><td>Pick the major all plugins support (§14.2); don't force with <code>--force</code></td></tr>
+    <tr><td><code>adb devices</code> says unauthorized</td><td>USB debugging prompt not accepted</td><td>Replug, accept the RSA prompt on the phone</td></tr>
+  </tbody>
+</table>
+
+<!-- ================= 13 ================= -->
+<h1 id="s13" class="nobreak">13. Device test checklist: prototype first, then next steps</h1>
+<p>Owned by the Device/QA member, on a real <b>Android 14+</b> phone. Run the prototype checks after the first APK (M4), after reminders and the lock land (M6), and on the final APK (M8, before the 9:20 freeze). Each failure goes into the shared bug list for the lead.</p>
+
+<h2>13.1 Prototype checks (must pass before the demo) <span class="pill">Prototype</span></h2>
+<table class="check">
+  <thead><tr><th>☐</th><th>Check</th><th>How to run it</th><th>Pass when</th></tr></thead>
+  <tbody>
+    <tr><td>☐</td><td>App opens and login works (M4 verify)</td><td>Install the APK; log in as the seeded patient</td><td>Today loads; API calls through the tunnel succeed (drug search returns results)</td></tr>
+    <tr><td>☐</td><td>Reminder fires with the app killed, screen off, airplane mode (M6 verify)</td><td>Add a dose 2 minutes ahead; airplane mode on; swipe the app from Recents; lock the screen; wait</td><td>Heads-up notification with sound at the right minute, with a Taken button</td></tr>
+    <tr><td>☐</td><td>Taken from the notification updates Today and syncs (M6 verify)</td><td>Tap Taken while still in airplane mode → open app → airplane off</td><td>Today shows ✓ at once; the caregiver dashboard updates after reconnect; stock decremented once</td></tr>
+    <tr><td>☐</td><td>Exact-alarm permission granted</td><td>Settings → Apps → MediSaathi → Alarms &amp; reminders</td><td>Toggle is on (flip it by hand if the app's request didn't); <code>adb shell dumpsys alarm</code> lists our alarms</td></tr>
+    <tr><td>☐</td><td>Unlock prompt on resume after 2 minutes (M6 verify)</td><td>Lock toggle on in Profile → home button → wait &gt; 2 min → reopen</td><td>Fingerprint prompt appears; success unlocks</td></tr>
+    <tr><td>☐</td><td>Fingerprint before delete and approve</td><td>Delete a medicine; approve an AI proposal</td><td>Prompt appears before each; cancel leaves data unchanged</td></tr>
+    <tr><td>☐</td><td>Voice fills the text box</td><td>Assistant → mic → "I take Telma 40 and Glycomet 500"; if the native plugin was cut, use the Gboard mic key</td><td>Transcript appears in the box, editable, before sending</td></tr>
+    <tr><td>☐</td><td>Dark mode + large text</td><td>Toggle both in Profile; walk every screen</td><td>No overflow, readable contrast, status bar matches the theme</td></tr>
+    <tr><td>☐</td><td>Battery optimisation off on the demo phone</td><td>Settings → Apps → MediSaathi → Battery</td><td>"Unrestricted" / "No restrictions"; Autostart allowed on OEM phones</td></tr>
+  </tbody>
+</table>
+
+<h2>13.2 Next-step checks (PLAN §15.3, for when the cut features return) <span class="pill warn">Next step</span></h2>
+<table class="check compact">
+  <thead><tr><th>☐</th><th>Check</th><th>How to run it</th><th>Pass when</th></tr></thead>
+  <tbody>
+    <tr><td>☐</td><td>Fresh-install onboarding, including the exact-alarm explainer</td><td>Uninstall, install, create a new patient account</td><td>Language → consent → notification dialog → explainer opens Settings → back → meal times. Shown once only.</td></tr>
+    <tr><td>☐</td><td>Snooze and follow-up</td><td>Tap Snooze; separately ignore a reminder for 30 min (or a short dev constant)</td><td>Snoozed reminder returns after 10 min; follow-up fires at +30 if not taken and not once taken</td></tr>
+    <tr><td>☐</td><td>Exact-alarm revoke and recovery</td><td>Turn Alarms &amp; reminders off; reopen the app</td><td>Explainer appears; after re-granting, reminders are rescheduled and fire</td></tr>
+    <tr><td>☐</td><td>Reboot</td><td>Schedule a dose 5 min ahead; <code>adb reboot</code>; don't open the app</td><td>Reminder still fires (plugin restore), or is restored on next launch</td></tr>
+    <tr><td>☐</td><td>Biometric login</td><td>Enable, log out, log back in with fingerprint; add a new fingerprint and retry</td><td>Login works; after re-enrolment, password needed once; logout clears credentials</td></tr>
+    <tr><td>☐</td><td>Voice in hi-IN</td><td>Switch language to Hindi and speak</td><td>Devanagari transcript in the box</td></tr>
+    <tr><td>☐</td><td>Missed dose → caregiver push</td><td>Leave a dose untaken past the grace period</td><td>Red alert on the dashboard <i>and</i> a push on the caregiver phone; tapping it opens the patient</td></tr>
+    <tr><td>☐</td><td>Low stock → local notification + caregiver push</td><td>Set stock to the threshold, mark a dose taken</td><td>One local notification + one alert per day + caregiver push</td></tr>
+  </tbody>
+</table>
+
+<h2>Extra checks worth doing if time allows</h2>
+<ul>
+  <li>Doze: <code>adb shell dumpsys battery unplug</code> + <code>deviceidle force-idle</code>, then wait for a reminder.</li>
+  <li>OEM phone (if a teammate has a Xiaomi/Oppo/Vivo): repeat the "app killed" test with default battery settings, then with "No restrictions". Record the difference; it is a strong talking point.</li>
+  <li>Two medicines due at the same minute: both notifications appear.</li>
+  <li>Kill and restart cloudflared, then confirm what still works on the phone without the API (reminders, Today, Taken) and what fails gracefully (assistant).</li>
+</ul>
+
+<!-- ================= 14 ================= -->
+<h1 id="s14" class="nobreak">14. M4 and M6: creating the project, Capacitor 8 vs 7</h1>
+
+<h2>14.1 M4: Capacitor + Android project (5:00–5:30 PM)</h2>
+<ul>
+  <li><b>[HUMAN] prerequisites:</b> JDK 21 + Android SDK installed, the phone in USB debugging, cloudflared installed (§0.3).</li>
+  <li>Choose the Capacitor major (§14.2), then install Capacitor core, CLI and Android plus the plugins; add <code>capacitor.config.json</code> (§2).</li>
+  <li><code>npx cap add android</code> generates <code>client/android/</code>.</li>
+  <li>Manifest additions: <code>SCHEDULE_EXACT_ALARM</code>, <code>POST_NOTIFICATIONS</code>, <code>USE_BIOMETRIC</code>, <code>RECORD_AUDIO</code>, the <code>&lt;queries&gt;</code> RecognitionService block (§4).</li>
+  <li>Placeholder small icon <code>ic_stat_pill</code>.</li>
+  <li><code>VITE_API_BASE_URL</code> = the cloudflared tunnel URL; build a debug APK.</li>
+  <li><b>Verify [HUMAN]:</b> the app opens on the phone and login works. Record the generated minSdk/targetSdk/compileSdk from <code>variables.gradle</code> and the chosen Capacitor version in CLAUDE.md §7.</li>
+</ul>
+
+<h2>14.2 Picking Capacitor 8 or 7 from peer dependencies</h2>
+<p>The old plan had a separate spike screen with four test buttons. With the shorter deadline, M4 instead checks compatibility <b>before</b> installing: every Capacitor plugin declares which <code>@capacitor/core</code> major it supports in its npm <code>peerDependencies</code>.</p>
+<pre><code># one per plugin we install (sketch; run from client/)
+npm view @capacitor-community/speech-recognition peerDependencies
+npm view @capgo/capacitor-native-biometric peerDependencies
+npm view @capacitor/local-notifications peerDependencies
+npm view @capacitor/preferences peerDependencies   # …and network, app, status-bar</code></pre>
+<table class="compact">
+  <thead><tr><th style="width:40%">Result</th><th>Decision</th></tr></thead>
+  <tbody>
+    <tr><td>Every plugin's latest version accepts <code>@capacitor/core</code> 8</td><td>Use Capacitor 8 (the plan's default)</td></tr>
+    <tr><td>Any plugin (most likely speech recognition) only accepts 7</td><td>Move the <b>whole project</b> to Capacitor 7, with each plugin's v7-compatible release (including <code>@capgo/capacitor-native-biometric</code> v7)</td></tr>
+    <tr><td>A plugin installs but fails on the phone in M6</td><td>Apply the slip rule: drop that plugin's feature (e.g. native speech → keyboard mic) instead of changing majors late</td></tr>
+  </tbody>
+</table>
+
+<div class="callout danger">
+  <span class="label">Rule: never mix Capacitor majors</span>
+  <p>Capacitor plugins are built against a specific core major, and mixing breaks the native build. Pick one major for core, CLI, Android and every plugin, and don't silence peer-dependency errors with <code>--force</code> or <code>--legacy-peer-deps</code>. Record the decision in CLAUDE.md §7 ("Capacitor version") and in PLAN.md.</p>
+</div>
+
+<h2>14.3 M6: native reminders and biometric lock (7:00–7:45 PM)</h2>
+<ul>
+  <li><code>native/notifications.js</code>: permission + exact-alarm check, the <code>dose</code> channel, the <code>DOSE</code> action type, <code>syncReminders</code> diffed against <code>getPending()</code>, the Taken action → <code>markDose</code>.</li>
+  <li><code>native/biometric.js</code>: lock after 2 minutes in the background, <code>requireUnlock</code> before delete and approve, the Profile toggle.</li>
+  <li><code>native/init.js</code>: runs on launch and resume. Then rebuild the APK.</li>
+  <li><b>Verify [HUMAN]:</b> a reminder 2 minutes ahead fires with the app killed and in airplane mode; Taken from the notification updates Today; the unlock prompt appears on resume.</li>
+</ul>
+
+<h2>14.4 Slip rule (what we cut if a sprint overruns by more than 20 minutes)</h2>
+<p>The lead is asked first, then features are cut in this fixed order. The Android-relevant items are in bold:</p>
+<div class="flow">
+  <div class="step"><b>1</b>7-day adherence bars</div><div class="arrow">→</div>
+  <div class="step"><b>2</b><b>Biometric on approve</b> (keep the app lock)</div><div class="arrow">→</div>
+  <div class="step"><b>3</b>Undo</div><div class="arrow">→</div>
+  <div class="step"><b>4</b><b>Native speech plugin</b> (keep the keyboard mic)</div><div class="arrow">→</div>
+  <div class="step"><b>5</b>Refill alert</div><div class="arrow">→</div>
+  <div class="step"><b>6</b><b>Notification Taken action</b> (keep the notification)</div>
+</div>
+<div class="callout ok">
+  <span class="label">Why this order protects the demo</span>
+  <p>The order removes the least visible features first and never removes the core native story: a reminder that fires with the app closed and a fingerprint lock. Even at the last step, the notification itself stays.</p>
+</div>
+
+<!-- ================= 15 ================= -->
+<h1 id="s15" class="nobreak">15. Beyond the hackathon: release, Play Store, iOS</h1>
+<p>None of this is needed for the demo (a sideloaded debug APK talking to a laptop through a tunnel). Judges may still ask "how would this ship?", so the answers are ready. The first steps after the hackathon are the cut features: FCM push, biometric login, the onboarding and explainer screens, snooze and follow-ups, the 7-day top-up, Hindi, and moving the API to Cloud Run so there is no tunnel URL to rebuild against.</p>
+
+<h2>15.1 Release build</h2>
+<ol>
+  <li>Create an upload/signing key with <code>keytool</code> (a <code>.jks</code> keystore). Store it and its passwords outside git, like other secrets.</li>
+  <li>Configure <code>signingConfigs</code> in <code>app/build.gradle</code> (or sign through Android Studio's <b>Generate Signed Bundle</b>).</li>
+  <li>Enable <b>R8</b> (<code>minifyEnabled true</code>, <code>shrinkResources true</code>) to shrink and obfuscate native code, with keep rules for plugins if needed. The web code is already minified by Vite.</li>
+  <li>Build an <b>AAB</b> (Android App Bundle, <code>./gradlew bundleRelease</code>). Google Play requires AABs for new apps and generates optimised APKs per device. Use <b>Play App Signing</b>.</li>
+  <li>Bump <code>versionCode</code> / <code>versionName</code> each release.</li>
+  <li>Remove debug-only items: any <code>/dev/*</code> routes, any debug network security config, WebView debugging.</li>
+</ol>
+
+<h2>15.2 Google Play policy items for this app</h2>
+<table>
+  <thead><tr><th>Policy area</th><th>What we'd do</th></tr></thead>
+  <tbody>
+    <tr><td>Exact alarms</td><td>Keep <code>SCHEDULE_EXACT_ALARM</code> (user-granted); do not declare <code>USE_EXACT_ALARM</code> (D12)</td></tr>
+    <tr><td>Health apps</td><td>Complete Play's health app declaration; the app is a reminder and tracking tool, not a medical device, and does not give dosing advice</td></tr>
+    <tr><td>Data safety form</td><td>Declare: account info (email), health info (medicines, dose history), stored in Firebase, encrypted in transit, shared only with linked caregivers; goal text and medication data processed by an AI provider (Groq) without identifiers</td></tr>
+    <tr><td>Privacy policy</td><td>Public URL, matches the in-app consent screen (DPDP-aligned)</td></tr>
+    <tr><td>Target API level</td><td>Keep <code>targetSdk</code> at Play's current minimum requirement</td></tr>
+    <tr><td>Permissions</td><td>Each runtime permission justified in-app before the prompt (already our pattern)</td></tr>
+    <tr><td>Third-party data licence</td><td>DDInter 2.0 is CC BY-NC-SA 4.0 (non-commercial). A commercial release would need a licensed interaction source.</td></tr>
+  </tbody>
+</table>
+
+<h2>15.3 Integrity and hardening</h2>
+<ul>
+  <li><b>Firebase App Check</b> (stretch goal) with the <b>Play Integrity</b> provider on Android, so only our genuine app can call Firestore and the API.</li>
+  <li>When biometric login is added, use a token-based approach rather than "password in Keystore" (§8.3).</li>
+  <li>Consider StrongBox-backed keys where available.</li>
+</ul>
+
+<h2>15.4 What iOS would need later</h2>
+<ul>
+  <li>A Mac with Xcode, <code>npx cap add ios</code>, and a paid Apple Developer account (needed for APNs push and TestFlight).</li>
+  <li>Info.plist usage strings: Face ID, microphone and speech recognition.</li>
+  <li><b>iOS allows only 64 pending local notifications per app</b>, far below our Android cap of 400, so the iOS reminder window would need to be much shorter (about the next day or two), refilled on every launch.</li>
+  <li>The WebView origin is <code>capacitor://localhost</code>, already in the CORS list.</li>
+  <li>Biometric fallback on iOS uses <code>useFallback</code> instead of <code>DEVICE_CREDENTIAL</code> (already noted in PLAN §8.3).</li>
+  <li>The web code and the plugin APIs stay the same; only native configuration and testing are new.</li>
+</ul>
+
+<!-- ================= 16 ================= -->
+<h1 id="s16" class="nobreak">16. Likely judge questions &amp; model answers</h1>
+
+<h2>About the 10 PM prototype</h2>
+
+<div class="qa"><div class="q">The brief lists push notifications as a must-have. Where are they?</div><div class="a"><p>What you'll see are real Android notifications for every dose, scheduled on the phone, firing with the app killed and offline, with a Taken button. Server push through FCM to the caregiver was cut when the deadline moved to 10 PM: it needs Firebase Messaging setup with <code>google-services.json</code>, server send code with token management, and a second phone. It is fully designed and is our first next step. Tonight the caregiver sees missed doses live on the web dashboard instead.</p></div></div>
+
+<div class="qa"><div class="q">The brief also says biometric login. Where is it?</div><div class="a"><p>We built the biometric app lock: a fingerprint prompt when the app comes back after 2 minutes in the background, and again before deleting a medicine or approving an AI proposal. Biometric <i>login</i> needs the credential stored in the Android Keystore with its whole lifecycle (enable, logout, fingerprint re-enrolment), and it was cut for time. The design is ready (PLAN §8.3) and it's next after push.</p></div></div>
+
+<div class="qa"><div class="q">Your API runs on a laptop. What if the tunnel URL changes after you built the APK?</div><div class="a"><p>A quick cloudflared tunnel gets a new random hostname each time it restarts, and the API URL is baked into the app at build time. So the assistant, drug search and interaction check would fail until we rebuild, sync and reinstall, which takes a few minutes. Reminders, Today and marking doses keep working because they don't use our API. That's why the final APK is built in the last sprint and cloudflared stays running; after the hackathon the API moves to Cloud Run with a fixed HTTPS URL.</p></div></div>
+
+<div class="qa"><div class="q">Why a laptop and a tunnel instead of the cloud?</div><div class="a"><p>When the deadline moved, every minute went into features. A tunnel gives the phone a real HTTPS URL to our laptop API in one command, with no billing or deploy setup. The server is the same Express app that will run on Cloud Run; only the hosting changes, and the Dockerfile and deploy commands are already in the plan.</p></div></div>
+
+<div class="qa"><div class="q">How do you make sure the reminder fires on the demo phone?</div><div class="a"><p>We grant notifications and "Alarms &amp; reminders" (exact alarms) beforehand, set the app's battery mode to unrestricted, and seed a dose for two minutes after our slot starts. We rehearse the exact test twice: app swiped away, screen locked, airplane mode on. We can also check with <code>adb shell dumpsys alarm</code> that the alarm is registered. If anything fails, we have a screen recording of the full flow.</p></div></div>
+
+<div class="qa"><div class="q">Did you test on a real device?</div><div class="a"><p>Yes, that's built into our sprints: the M4 check is "the app opens on a real phone and login works", and the M6 check is "a reminder two minutes ahead fires with the app killed and in airplane mode, Taken from the notification updates Today, and the unlock prompt appears on resume". Both are done by a person on an Android 14+ phone, not an emulator. We'll report the actual results we got, including anything that didn't pass.</p></div></div>
+
+<div class="qa"><div class="q">What happens if the laptop's Wi-Fi drops during the demo?</div><div class="a"><p>The patient's core loop doesn't depend on it: reminders are on the phone and Firestore syncs directly with Google from the phone. The assistant and the live caregiver dashboard need the laptop, so we'd reconnect and continue; the tunnel resumes if cloudflared keeps running. As a last resort we switch to the backup recording.</p></div></div>
+
+<h2>Platform and architecture</h2>
+
+<div class="qa"><div class="q">Is this really a native app, or just a website in a wrapper?</div><div class="a"><p>It is a hybrid app, which is exactly what the brief asks for: "native shell + WebView screens". The screens are web code, but the native features use Android APIs through Capacitor plugins: exact alarms via AlarmManager, notification actions, BiometricPrompt, the Android speech recognizer, SharedPreferences and connectivity events. It is installed as an APK, and reminders work with the app closed and offline, which a website cannot do.</p></div></div>
+
+<div class="qa"><div class="q">Why Capacitor and not React Native or Flutter?</div><div class="a"><p>Capacitor lets us reuse 100% of the React web code for both the phone and the caregiver web dashboard, and it matches the "native shell + WebView" requirement literally. React Native renders native views, so the dashboard would be a separate build. Flutter means Dart, while our team requirement is JavaScript. Capacitor has maintained plugins for every native feature we need (D2).</p></div></div>
+
+<div class="qa"><div class="q">Capacitor 8 or 7, and how did you decide?</div><div class="a"><p>Before installing, we read each plugin's npm peer dependencies and chose the newest Capacitor major that every plugin supports, so nothing is forced. The speech-recognition plugin was the one most likely to lag. We never mix majors, because plugins are compiled against a specific core version. (State the version actually chosen in M4.)</p></div></div>
+
+<div class="qa"><div class="q">Why only Android?</div><div class="a"><p>The brief allows Android or iOS. iOS push needs a paid Apple account and a Mac, and Android is the dominant platform for our users in India. Every plugin we use supports iOS, so adding it later is configuration and testing, not a rewrite. One iOS difference we already know: iOS allows only 64 pending local notifications, so the reminder window would be shorter there.</p></div></div>
+
+<h2>Reminders</h2>
+
+<div class="qa"><div class="q">What happens to reminders if the phone has no internet?</div><div class="a"><p>Nothing changes. Reminders are scheduled on the phone with the Android alarm system, so the network is not on the critical path. Tapping "Taken" offline writes to Firestore's local cache and syncs when the connection returns. The only thing that waits for the network is the caregiver seeing the update.</p></div></div>
+
+<div class="qa"><div class="q">What if the app is killed or the phone is in Doze?</div><div class="a"><p>The alarms are registered with the OS, not held by our process, so they fire after the app is swiped away. We schedule them as exact alarms with the allow-while-idle flag, which Android lets fire during Doze. That is precisely our M6 verify step on a real phone, and we can force Doze with adb to check.</p></div></div>
+
+<div class="qa"><div class="q">What happens after a reboot?</div><div class="a"><p>Android clears all alarms on reboot. The local-notifications plugin listens for the boot event and re-registers the notifications it has stored. As a backstop, every app launch runs syncReminders(), which rebuilds the schedule from the local Firestore cache. A dedicated reboot test is on our next-step checklist; we haven't claimed it for tonight unless QA ran it.</p></div></div>
+
+<div class="qa"><div class="q">Why SCHEDULE_EXACT_ALARM and not USE_EXACT_ALARM?</div><div class="a"><p>USE_EXACT_ALARM is granted automatically, but Google Play only allows it for alarm-clock and calendar apps. SCHEDULE_EXACT_ALARM is the compliant option for a reminder app, but on Android 14 it is denied by default for new installs. So the app opens the system setting for the user and re-checks on every launch (D12); a friendlier explainer screen is a next step.</p></div></div>
+
+<div class="qa"><div class="q">Why re-check the exact-alarm permission on every launch and resume?</div><div class="a"><p>Because the user can revoke it in Settings at any time, and when it is revoked Android cancels all of the app's pending exact alarms. Without the check, the patient would silently stop getting reminders. On resume we detect it, request it again, and resync all reminders once it's granted.</p></div></div>
+
+<div class="qa"><div class="q">Xiaomi, Oppo and Vivo phones kill background apps. Did you handle that?</div><div class="a"><p>It is a known risk in our plan. For the demo we set the app to "No restrictions" and allow Autostart by hand; in the product, onboarding asks every user to do this (that screen is a next step). The safety net is server-side: if a dose isn't marked within 30 minutes, the missed-dose check raises a red alert on the caregiver's dashboard. We can't fully control OEM behaviour, so we designed for detection as well as prevention.</p></div></div>
+
+<div class="qa"><div class="q">How many reminders can you schedule? Is there a limit?</div><div class="a"><p>Android limits an app to about 500 registered alarms, so we cap at 400, sorted by time. Tonight each dose has one reminder; with the planned 30-minute follow-ups it would be two. Four medicines twice a day for 7 days is 56 reminders (112 with follow-ups), well inside the limit.</p></div></div>
+
+<div class="qa"><div class="q">How do you handle the Android 13 notification permission?</div><div class="a"><p>POST_NOTIFICATIONS is a runtime permission from Android 13, so the app requests it on launch. The full design shows our own large-text explainer first and a persistent "Reminders are off" banner if it's denied; tonight's build requests it directly and we grant it on the demo phone. Either way we never assume reminders work without checking the permission.</p></div></div>
+
+<h2>Biometrics, voice and data</h2>
+
+<div class="qa"><div class="q">Where is the biometric data stored? Do you see fingerprints?</div><div class="a"><p>We never see biometric data. Android's BiometricPrompt does the matching inside the OS and only tells us success or failure. In the prototype we store nothing but an "enabled" flag. When biometric login is added, the credential will be protected by a key in the Android Keystore that requires biometric authentication and can't be exported.</p></div></div>
+
+<div class="qa"><div class="q">Wouldn't storing the password for biometric login be risky?</div><div class="a"><p>That's why the design records it as a trade-off. The plan keeps it encrypted with a hardware-backed Keystore key, gated by biometrics and never leaving the device, which is acceptable for a demo. For production we'd use a token-based approach so the password itself is never stored. The prototype stores no credential at all.</p></div></div>
+
+<div class="qa"><div class="q">What is the caregiver lock exactly?</div><div class="a"><p>Risky actions require a fingerprint check. In the prototype that is deleting a medicine and approving an AI proposal; the design extends it to editing medicines, turning reminders off and changing meal times. It protects an elderly user from accidental changes. Allowing the device PIN as a fallback, for users with worn fingertips, is part of the design (we verify plugin support in M6).</p></div></div>
+
+<div class="qa"><div class="q">How does voice work? Is audio sent to your server?</div><div class="a"><p>We use Android's speech recognizer (Google's service on the phone) in en-IN; audio never goes to our server. We get text back, put it in an editable box, and the user confirms before sending. If the native plugin has trouble, the Gboard keyboard's mic types into the same box. Hindi (hi-IN) is designed and comes back with the Hindi UI.</p></div></div>
+
+<div class="qa"><div class="q">What if the user denies the microphone?</div><div class="a"><p>We ask only on the first mic tap, so the context is clear. If denied, the user can type instead; the assistant works the same. Voice is a convenience, never the only way in.</p></div></div>
+
+<h2>Debugging, shipping and edge cases</h2>
+
+<div class="qa"><div class="q">How do you debug the app inside the WebView?</div><div class="a"><p>With chrome://inspect on the laptop: it attaches full Chrome DevTools to the WebView of a debug build, including console, network and IndexedDB. Native plugin errors show in Logcat. For alarms we use adb shell dumpsys alarm to see what is actually registered.</p></div></div>
+
+<div class="qa"><div class="q">How big is the APK and how fast does it start?</div><div class="a"><p>We'll quote the measured size from Android Studio's APK Analyzer on the final build rather than guess. The web bundle is small because Vite minifies and code-splits per role, and the native part is Capacitor plus a handful of plugins. Startup reads from the local Firestore cache, so Today renders without waiting for the network.</p></div></div>
+
+<div class="qa"><div class="q">Why does the API need to allow https://localhost?</div><div class="a"><p>Inside the Android app the page is served by Capacitor from https://localhost, so every API call is cross-origin from that origin. If our CORS allowlist didn't include it, the phone couldn't reach the API even though the web dashboard works. The list holds the local origins we use plus the tunnel's trycloudflare.com domain.</p></div></div>
+
+<div class="qa"><div class="q">How would you publish this on the Play Store?</div><div class="a"><p>First add the cut features and move the API to Cloud Run. Then sign with an upload key, enable R8, build an Android App Bundle and use Play App Signing. We'd complete the Data safety form and the health app declaration, keep SCHEDULE_EXACT_ALARM instead of USE_EXACT_ALARM, publish a privacy policy matching our consent screen, add App Check with Play Integrity, and replace the DDInter data with a commercially licensed source because DDInter is non-commercial.</p></div></div>
+
+<div class="qa"><div class="q">What if the phone has no Google Play services?</div><div class="a"><p>Reminders, the biometric lock and the offline cache still work because they don't depend on Play services. The Google speech recognizer (and FCM push, once added) would not be available on such phones. For our target market, most Android phones ship with Play services.</p></div></div>
+
+<div class="qa"><div class="q">Can a user change the time on their phone to cheat or break reminders?</div><div class="a"><p>Dose instants are stored as UTC timestamps computed from the user's timezone, and Android alarms are scheduled for those absolute instants. Changing the clock affects when the phone thinks it is time, as it would for any alarm app. The server, which uses its own clock, independently marks doses missed after the grace period, so the caregiver view stays trustworthy.</p></div></div>
+
+<!-- ================= 17 ================= -->
+<h1 id="s17">17. Numbers &amp; facts to remember</h1>
+<div class="grid2">
+  <div class="card">
+    <h4>Prototype clock</h4>
+    <ul>
+      <li>Deadline <b>10:00 PM, 28 Nov 2026</b> (~8 h of build)</li>
+      <li>M4 Android project + APK: <b>5:00–5:30 PM</b></li>
+      <li>M6 reminders + biometric lock: <b>7:00–7:45 PM</b></li>
+      <li>M8 final APK; <b>code freeze 9:20 PM</b></li>
+      <li>9:20–10:00: two rehearsals + backup recording</li>
+      <li>Slip rule trigger: sprint &gt; <b>20 min</b> over</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Platform</h4>
+    <ul>
+      <li>Android only (D21); test phone Android <b>14+</b></li>
+      <li>Capacitor <b>8</b>, or <b>7</b> if plugin peer deps require it (M4)</li>
+      <li>Toolchain: <b>JDK 21</b> + Android SDK + cloudflared</li>
+      <li>appId placeholder <code>com.teamname.medisaathi</code> (verify in M4)</li>
+      <li>WebView origin <code>https://localhost</code></li>
+      <li>API via <code>*.trycloudflare.com</code> HTTPS tunnel; URL baked in at build</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Android versions that matter</h4>
+    <ul>
+      <li>8 (API 26): notification channels</li>
+      <li>11 (API 30): package visibility → <code>&lt;queries&gt;</code></li>
+      <li>12 (API 31): <code>SCHEDULE_EXACT_ALARM</code></li>
+      <li>13 (API 33): <code>POST_NOTIFICATIONS</code> runtime; speech <code>getSupportedLanguages</code> broken</li>
+      <li>14 (API 34): exact alarms denied by default for new installs</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Reminders</h4>
+    <ul>
+      <li>Tonight: <b>1</b> notification per dose, <code>dose</code> channel (importance 5), <b>Taken</b> action</li>
+      <li>Next: follow-up at <b>+30 min</b>, snooze <b>10 min</b></li>
+      <li>Cap: <b>400</b> scheduled (Android limit ≈ 500)</li>
+      <li>Dose window: <b>7 days</b> generated on save/approve</li>
+      <li>Missed grace: <b>30 min</b>; server check every <b>60 s</b> (in-process)</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Security</h4>
+    <ul>
+      <li>App lock after <b>2 min</b> in background</li>
+      <li>Fingerprint before <b>delete</b> and <b>approve</b></li>
+      <li>Prototype stores no credentials (only an "enabled" flag)</li>
+      <li>HTTPS only (tunnel), <code>allowMixedContent: false</code></li>
+      <li>Notification ID: djb2 hash <code>&amp; 0x7fffffff</code></li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>Voice, testing, next steps</h4>
+    <ul>
+      <li><code>en-IN</code>, <code>popup: true</code>, <code>partialResults: false</code>; Gboard mic fallback</li>
+      <li>Prototype device checklist: <b>9</b> items, after M4, M6, M8</li>
+      <li>Next steps: FCM push, biometric login, onboarding/explainer, snooze + follow-up, top-up, hi-IN, Cloud Run</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ================= 18 ================= -->
+<h1 id="s18" class="nobreak">18. Glossary</h1>
+<dl class="glossary">
+  <dt>AAB (Android App Bundle)</dt><dd>The publishing format Google Play requires; Play builds device-specific APKs from it.</dd>
+  <dt>adb (Android Debug Bridge)</dt><dd>Command-line tool to install apps, read logs and run shell commands on a connected phone.</dd>
+  <dt>AlarmManager</dt><dd>Android system service that wakes an app at a scheduled time. Exact alarms fire at the requested time; inexact ones may be batched.</dd>
+  <dt>allowWhileIdle</dt><dd>Plugin option that uses Android's "allow while idle" alarm variant so a reminder can fire during Doze.</dd>
+  <dt>APK</dt><dd>Android application package, the installable file. We demo with a debug APK.</dd>
+  <dt>App Standby buckets</dt><dd>Android's ranking of apps by recent use; rarely used apps get stricter background limits.</dd>
+  <dt>BiometricPrompt</dt><dd>The standard Android dialog for fingerprint/face authentication. The app gets only success or failure.</dd>
+  <dt>Bridge (Capacitor)</dt><dd>The channel that passes calls and results between JavaScript in the WebView and native plugin code.</dd>
+  <dt>cap sync</dt><dd>Capacitor CLI command that copies the web build into the native project and updates plugins.</dd>
+  <dt>Capacitor</dt><dd>Native runtime that wraps a web app in a native shell with a WebView and plugins.</dd>
+  <dt>Channel (notification)</dt><dd>Android 8+ category that fixes a notification's importance, sound and vibration; users control it in Settings.</dd>
+  <dt>chrome://inspect</dt><dd>Chrome page that attaches DevTools to a debuggable Android WebView.</dd>
+  <dt>Cleartext</dt><dd>Unencrypted HTTP traffic. Blocked by default on modern Android; the prototype doesn't need it because the tunnel is HTTPS.</dd>
+  <dt>cloudflared</dt><dd>Cloudflare's tunnel client. <code>cloudflared tunnel --url http://localhost:8080</code> gives the laptop API a public HTTPS URL on <code>*.trycloudflare.com</code>.</dd>
+  <dt>CORS</dt><dd>Browser rule that a server must explicitly allow requests from another origin, such as <code>https://localhost</code>.</dd>
+  <dt>DEVICE_CREDENTIAL</dt><dd>The phone's PIN, pattern or password, accepted as an alternative to biometrics.</dd>
+  <dt>Doze</dt><dd>Android power-saving mode when the phone is idle, unplugged and stationary; defers network and most alarms.</dd>
+  <dt>FCM (Firebase Cloud Messaging)</dt><dd>Google's push service. Designed for caregiver alerts; a next step, not in the prototype.</dd>
+  <dt>google-services.json</dt><dd>Firebase config file for the Android app; needed for FCM (next step). Gitignored.</dd>
+  <dt>Gradle</dt><dd>The Android build system.</dd>
+  <dt>JDK 21</dt><dd>Java Development Kit version 21, the Java toolchain Gradle uses to build the Android app (the M4 prerequisite).</dd>
+  <dt>Heads-up notification</dt><dd>A high-importance notification shown as a banner over the current screen.</dd>
+  <dt>Keystore (Android)</dt><dd>System service that stores cryptographic keys in secure hardware, optionally requiring user authentication to use them.</dd>
+  <dt>Logcat</dt><dd>Android's system log, viewable in Android Studio or via <code>adb logcat</code>.</dd>
+  <dt>Manifest</dt><dd><code>AndroidManifest.xml</code>: declares the app's components and permissions.</dd>
+  <dt>OEM</dt><dd>Phone manufacturer (Xiaomi, Oppo, Samsung…). Many add extra battery restrictions.</dd>
+  <dt>Peer dependency</dt><dd>An npm declaration of which version of a host package (here <code>@capacitor/core</code>) a plugin works with. M4 uses them to choose Capacitor 8 or 7.</dd>
+  <dt>Package visibility</dt><dd>Android 11+ rule that hides other installed apps unless declared in <code>&lt;queries&gt;</code>.</dd>
+  <dt>Play Integrity</dt><dd>Google API that attests a request comes from a genuine app on a genuine device; used by Firebase App Check.</dd>
+  <dt>R8</dt><dd>Android's code shrinker and obfuscator for release builds.</dd>
+  <dt>RecognitionService</dt><dd>The Android service (normally Google's) that turns speech into text for other apps.</dd>
+  <dt>Quick tunnel</dt><dd>A cloudflared tunnel started without an account; it gets a random hostname that changes on every restart.</dd>
+  <dt>Runtime permission</dt><dd>A permission the user grants in a system dialog while the app runs (notifications, microphone).</dd>
+  <dt>SCHEDULE_EXACT_ALARM</dt><dd>Special app access that allows exact alarms; user-granted, default-denied for new installs on Android 14+.</dd>
+  <dt>Slip rule</dt><dd>The fixed order in which features are cut if a sprint overruns by more than 20 minutes (§14.4).</dd>
+  <dt>Tunnel</dt><dd>A secure connection that exposes a service on the laptop to the internet without opening ports or deploying it.</dd>
+  <dt>USE_EXACT_ALARM</dt><dd>Auto-granted exact-alarm permission that Play restricts to alarm-clock and calendar apps. We don't use it.</dd>
+  <dt>WebView</dt><dd>Android's embedded browser component (Chromium-based) that renders our React app inside the native shell.</dd>
+</dl>
+
+</body>
+</html>

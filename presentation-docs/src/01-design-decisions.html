@@ -1,0 +1,1059 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Design Decisions</title>
+<link rel="stylesheet" href="style.css">
+<style>
+@page { @bottom-left { content: "MediSaathi · Design Decisions"; } }
+.adr { margin: 0 0 6mm; }
+.adr h2 { margin-top: 5mm; }
+.adr h2 .pill { font-size: 9pt; margin-right: 2mm; vertical-align: 1px; }
+table.adrt th {
+  background: var(--soft); color: var(--ink); border-color: var(--line);
+  width: 31mm; font-weight: 700; font-size: 8.8pt;
+}
+table.adrt td { background: #fff !important; }
+table.adrt ul { margin: 0; }
+table.adrt { margin-bottom: 2mm; }
+.adr .callout.say { margin-top: 1.5mm; }
+.group-intro { color: var(--muted); }
+td.num { white-space: nowrap; font-weight: 700; color: var(--brand); }
+table.adrt tr { break-inside: auto; page-break-inside: auto; }
+table.fixed { table-layout: fixed; }
+table.fixed code { word-break: break-word; white-space: normal; }
+table.glance { font-size: 7.9pt; }
+table.glance td, table.glance th { padding: .8mm 1.6mm; }
+.adr h2 { break-inside: avoid; page-break-inside: avoid; }
+.adr h2 .st { margin: 0 0 0 2mm; font-size: 7.8pt; vertical-align: 2px; }
+table.scope td:first-child { font-weight: 700; white-space: nowrap; }
+td .pill { font-size: 7.2pt; }
+</style>
+</head>
+<body>
+
+<!-- ============ COVER ============ -->
+<section class="cover">
+  <div class="band">
+    <div class="kicker">MediSaathi · Presentation prep</div>
+    <h1>Design Decisions</h1>
+    <div class="sub">Why MediSaathi is built the way it is: every architecture decision, the alternatives we rejected, the trade-offs we accepted, and how to defend each one in front of the judges.</div>
+  </div>
+  <div class="inside">
+    <h3>What's inside</h3>
+    <ul>
+      <li>Prototype scope vs full design (10 PM deadline)</li>
+      <li>Guiding principles behind the design</li>
+      <li>All 25 decisions (D1–D25) at a glance, with prototype status</li>
+      <li>Each decision expanded: context, reasoning, rejected options, trade-offs</li>
+      <li>~40 smaller decisions hidden in the plan (IDs, limits, timings)</li>
+      <li>Scope decisions: what we left out and why</li>
+      <li>Deciding under the clock: the re-plan, sprints M1–M8, slip rule</li>
+      <li>Pending decisions and how they get made</li>
+      <li>Decisions mapped to the challenge requirements</li>
+      <li>What we'd change for production</li>
+      <li>37 likely judge questions with model answers</li>
+      <li>Numbers cheat sheet and glossary</li>
+    </ul>
+  </div>
+  <div class="meta">
+    <table>
+      <tr><td><b>Project</b></td><td>MediSaathi (Medicine Companion for Elderly: Adherence + Safety)</td></tr>
+      <tr><td><b>Event</b></td><td>Microland Hackathon, Hybrid Mobile App track (deadline moved to 10:00 PM, 28 Nov 2026)</td></tr>
+      <tr><td><b>Team</b></td><td>MediSaathi (repo folder <code>MediSaathi/</code>)</td></tr>
+      <tr><td><b>Version</b></td><td>v2.0, 28 Nov 2026 (10 PM prototype scope)</td></tr>
+      <tr><td><b>Basis</b></td><td>PLAN.md (incl. §0 prototype scope) + CLAUDE.md sprints M1–M8 + challenge brief</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ============ TOC ============ -->
+<section class="toc">
+  <h2>Contents</h2>
+  <ol>
+    <li><a href="#s1">How to use this document, and project status</a></li>
+    <li><a href="#sP">Prototype scope vs full design (and D24, the re-scope)</a></li>
+    <li><a href="#s2">Guiding principles</a></li>
+    <li><a href="#s3">All decisions at a glance (D1–D25)</a></li>
+    <li><a href="#s4">Platform and language: D1, D2, D3, D21</a></li>
+    <li><a href="#s5">Data and backend: D4, D5, D6, D13, D14, D19, D25, D20</a></li>
+    <li><a href="#s6">AI: D7, D8, D9, D10</a></li>
+    <li><a href="#s7">Native and Android: D11, D12, D17</a></li>
+    <li><a href="#s8">UX, frontend and languages: D15, D16, D22</a></li>
+    <li><a href="#s9">Identity and privacy: D18, D23</a></li>
+    <li><a href="#s10">Further design decisions hidden in the plan</a></li>
+    <li><a href="#s11">Scope decisions: what we deliberately left out</a></li>
+    <li><a href="#s12">Deciding under the clock: re-plan, sprints, slip rule</a></li>
+    <li><a href="#s13">Pending decisions</a></li>
+    <li><a href="#s14">Decisions vs. challenge requirements</a></li>
+    <li><a href="#s15">Trade-offs we would revisit in production</a></li>
+    <li><a href="#s16">Likely judge questions and model answers</a></li>
+    <li><a href="#s17">Numbers and facts to remember</a></li>
+    <li><a href="#s18">Glossary</a></li>
+  </ol>
+  <div class="callout info">
+    <span class="label">Companion documents</span>
+    This is one of seven prep documents. The others cover the overall project, AI usage and security, architecture, the frontend, Android development, and the Capacitor native layer. This one answers <b>"why?"</b>. The others answer <b>"how?"</b>.
+  </div>
+</section>
+
+<!-- ============ 1 ============ -->
+<h1 id="s1">1. How to use this document, and project status</h1>
+
+<p>Judges rarely ask "what does it do?" twice. They ask <b>"why did you do it this way?"</b> and <b>"what about X?"</b>. This document is built for those questions. Every decision has:</p>
+<ul>
+  <li><b>Context</b>: the problem or constraint that forced a choice.</li>
+  <li><b>Decision</b>: what we chose, stated precisely.</li>
+  <li><b>Why</b>: the reasoning, tied to the challenge brief, the deadline, or the elderly user.</li>
+  <li><b>Rejected</b>: the alternatives we considered and why they lost.</li>
+  <li><b>Trade-offs</b>: what we gave up, and how we soften it.</li>
+  <li><b>In production</b>: what we would change with more time or money. Saying this out loud shows maturity; it is not an admission of failure.</li>
+  <li><b>If asked</b>: a single sentence anyone on the team can say.</li>
+  <li><b>Status tag</b> next to each heading: <span class="pill">Prototype</span> = built for the 10 PM demo; <span class="pill warn">Next step</span> = designed here, not in the prototype; <span class="pill warn">Partly</span> = some of it is in the prototype.</li>
+</ul>
+
+<div class="callout key">
+  <span class="label">The one-sentence design story</span>
+  MediSaathi is a single React codebase that runs as an Android app (inside a Capacitor native shell) for the elderly patient and as a web dashboard for the caregiver. Reminders are scheduled on the phone so they work with no internet. Firestore is the database and gives us offline sync for free. A small Node API holds the secrets, runs the AI agent and the missed-dose check. The AI only orchestrates deterministic tools and never saves anything until the user taps Approve. For the 10 PM prototype the API and web run on the lead's laptop behind an HTTPS cloudflared tunnel; the cloud deployment is the next step.
+</div>
+
+<h2>Status and open items</h2>
+<p>On 28 Nov 2026 at 13:45 IST the deadline moved from 24 hours to <b>10:00 PM the same day</b> (about 8 hours of build time). <b>PLAN.md §0 now overrides the rest of the plan wherever they conflict.</b> The original task list (T00–T47) became the post-hackathon backlog; the build follows eight sprints, <b>M1–M8</b>, with a code freeze at 9:20 PM.</p>
+<p>At the time of writing, sprint <b>M1 (foundation) is in progress</b>: the <code>MediSaathi/</code> monorepo exists with the <code>shared</code> package (constants, IDs, schedule builder, dose-event generator, zod schemas, time helpers, with <code>node --test</code> tests) and the server skeleton (app factory, zod-validated env, logger, errors, validation and error-handler middleware, <code>/health</code> with a test). The client is not scaffolded yet. Still open:</p>
+<table>
+  <thead><tr><th>Open item</th><th>How and when it gets decided</th></tr></thead>
+  <tbody>
+    <tr><td>Capacitor 8 or 7</td><td>Sprint M4: read each plugin's peer dependencies on npm and pick the version every plugin supports, for the <b>whole project</b>.</td></tr>
+    <tr><td>API URL (cloudflared tunnel)</td><td>Sprint M4, then baked into the final APK in M8.</td></tr>
+    <tr><td>Firebase project ID</td><td>Sprint M2, when the Firebase web config and service-account JSON arrive.</td></tr>
+    <tr><td>Brand list, synonyms, DDInter subset</td><td>Seed data (~40 brands, marked SEED) in M3 unless the data team delivers first.</td></tr>
+  </tbody>
+</table>
+<div class="callout danger"><span class="label">Before presenting</span>Check the CLAUDE.md progress log and tick only what was actually finished. Features tagged <span class="pill">Prototype</span> are the plan for the demo, not a guarantee. <b>Never claim a feature in front of judges that wasn't finished.</b> Stretch goals and <span class="pill warn">Next step</span> items are design only.</div>
+
+<!-- ============ P PROTOTYPE ============ -->
+<h1 id="sP" class="nobreak" style="margin-top:9mm">2. Prototype scope vs full design</h1>
+<p>The full design in this document is still the roadmap, and it is what we answer with when a judge asks "what next?". For the 10 PM demo we build the slice below. Everything in the right-hand column is designed (and explained later in this document) but not in the prototype.</p>
+<table class="compact scope">
+<thead><tr><th style="width:24mm">Area</th><th>Built for the 10 PM demo</th><th>Designed, next step</th></tr></thead>
+<tbody>
+<tr><td>Accounts</td><td>Email/password signup + login (patient | caregiver); profile with name, age, meal times, theme (light / dark / system), large text, logout</td><td>Onboarding flow (language → consent → permission explainers → meal times); biometric <b>login</b></td></tr>
+<tr><td>Medicines</td><td>Add (autocomplete from a bundled seed list of ~40 Indian brands, times auto-filled by <code>buildSchedule</code>), list, delete; 7 days of dose events with deterministic IDs</td><td>Edit; 7-day top-up on launch; the ~150-brand curated list</td></tr>
+<tr><td>Today</td><td>Taken / Skip / Undo (5 min), progress; works offline via the Firestore persistent cache</td><td>Patient History screen (the 7-day bars live in the caregiver's patient detail)</td></tr>
+<tr><td>Interactions</td><td>Seed DDInter subset, synonyms, sorted pair keys, fixed "confirm with your doctor or pharmacist" suffix</td><td>Full data-team subset with the 10-pair manual check</td></tr>
+<tr><td>AI agent</td><td>Everything in PLAN §10: 6 tools, 6-step loop, 25 s timeout, fallback model, all 7 guards, emergency short-circuit, propose → approve / reject (approve is the only write path)</td><td>Agent eval script; assistant history screen; Hindi replies in the UI</td></tr>
+<tr><td>Voice</td><td>Native speech plugin on Android; Web Speech on desktop Chrome; the Gboard keyboard mic as a fallback</td><td>Hindi (hi-IN) voice in a Hindi UI</td></tr>
+<tr><td>Reminders</td><td>Local notifications for pending doses with a <b>Taken</b> action; fire offline and with the app killed; exact-alarm permission requested</td><td>+30 min follow-up, Snooze 10 min, exact-alarm explainer screen, "Reminders are off" banner</td></tr>
+<tr><td>Biometrics</td><td>App lock on resume (after 2 min in the background) and <code>requireUnlock</code> before delete and approve; status-bar theming</td><td>Biometric login with Keystore credentials; lock on edit, reminders-off and meal-time changes</td></tr>
+<tr><td>Caregiver</td><td>Link by 6-digit code with countdown; live dashboard; patient detail (Today read-only, Meds, Alerts + Acknowledge, 7-day adherence bars)</td><td>Invite QR; FCM push to the caregiver's phone</td></tr>
+<tr><td>Alerts</td><td>Missed-dose check in the server process every 60 s, plus a manual <code>POST /jobs/check-missed</code>; refill alert written by the client</td><td>Cloud Scheduler every 5 min; server relay of refill pushes</td></tr>
+<tr><td>Security</td><td><code>firestore.rules</code> (§12.2) pasted into the Firebase console; ID-token checks, zod, helmet, CORS allowlist, rate limits</td><td>Rules emulator tests; App Check; <code>docs/security.md</code></td></tr>
+<tr><td>Hosting</td><td>API and web on the lead's laptop; the phone reaches the API through a cloudflared HTTPS tunnel</td><td>Cloud Run (asia-south1) + Secret Manager + Cloud Scheduler + Firebase Hosting</td></tr>
+<tr><td>Language</td><td>English UI (plain strings)</td><td>Hindi UI via i18next</td></tr>
+<tr><td>Tests</td><td><code>node --test</code> for <code>shared/</code> pure functions and the agent guards; smoke checks elsewhere</td><td>Service and route tests, rules emulator tests, agent evaluation script</td></tr>
+</tbody></table>
+
+<div class="callout warn">
+<span class="label">Gap against the brief: say it before they find it</span>
+<p>The brief's native must-haves include <b>"biometric login"</b> and <b>"push notifications"</b>. The prototype covers both only partly:</p>
+<ul>
+<li><b>Biometrics:</b> the fingerprint gates access to the app (unlock on open and resume) and protects delete and approve. Credential-based biometric <i>login</i> (D17) is not in the prototype.</li>
+<li><b>Notifications:</b> native notifications fire on time, offline and with the app killed, with a Taken button. Remote FCM push to the caregiver's phone (D5, D11) is not in the prototype; the caregiver sees the missed-dose alert live on the dashboard instead.</li>
+</ul>
+<p><b>Why:</b> the deadline moved to 10 PM (~8 h). FCM needs <code>google-services.json</code>, Firebase Messaging setup, a server sender and a second phone in the demo; biometric login needs Keystore credential handling and its own UI. Both are fully designed (D5, D11, D17 and PLAN §8.3–§8.4) and are the <b>first two next steps</b>.</p>
+</div>
+<div class="callout say"><span class="label">If asked</span>"We demo fingerprint unlock and native notifications that work offline. When our deadline moved to 10 PM we chose to finish the AI and offline flows end to end instead of half-building remote push and biometric login. Both are fully designed, and they're the first things we'd add."</div>
+
+<div class="adr">
+<h2><span class="pill">D24</span>Re-scope to a 10 PM prototype: must-demo flows first<span class="pill st">Prototype</span></h2>
+<p class="small muted">Recorded in PLAN.md §0; numbered D24 in this document only.</p>
+<table class="adrt">
+<tr><th>Context</th><td>At 13:45 IST the deadline moved from 24 hours to 10:00 PM: about 8 hours of build time for one developer with an AI coding assistant. The original plan (T00–T47) was sized for 24 hours.</td></tr>
+<tr><th>Decision</th><td><ul>
+<li>Keep the <b>four demo flows</b> complete end to end: native unlock and theme; the AI schedule with approval; an offline reminder marked Taken; and a missed dose showing on the caregiver dashboard.</li>
+<li>Keep <b>every AI safety guard</b> and the security basics (rules, ID tokens, zod, rate limits).</li>
+<li>Cut infrastructure (cloud deployment, FCM), polish (Hindi, onboarding, QR, snooze and follow-up) and most tests.</li>
+<li>Build in eight time-boxed sprints (M1–M8) with a code freeze at 9:20 PM and a fixed slip rule (section 13).</li></ul></td></tr>
+<tr><th>Why</th><td><ul>
+<li>The brief scores a live demo of "2–3 key flows + 1 native capability + 1 AI workflow working end-to-end". A complete narrow slice demos better than a half-built wide one.</li>
+<li>In a medicine app, the safety layer is not optional, so it was never on the table.</li>
+<li>Infrastructure is the easiest thing to add later without code changes: the server is a stateless app factory with zod-validated config.</li></ul></td></tr>
+<tr><th>Rejected</th><td><ul>
+<li><b>Keep the 24-hour scope and cut at the end</b>: risks having nothing finished.</li>
+<li><b>Drop the AI agent</b>: it is the scored differentiator.</li>
+<li><b>Simplify the guards to save time</b>: unsafe, and CLAUDE.md forbids weakening them.</li></ul></td></tr>
+<tr><th>Trade-offs</th><td>Two brief must-haves are only partly covered (see the gap note above). The UI is English only. The backend is a single laptop. There are fewer automated tests (only <code>shared/</code> and the guards).</td></tr>
+<tr><th>In production</th><td>Work through the T00–T47 backlog: FCM push and biometric login first, then cloud hosting, onboarding with consent, Hindi, and the full test suite.</td></tr>
+</table>
+<div class="callout say"><span class="label">If asked</span>"When the deadline moved we protected three things: the end-to-end demo flows, the AI safety layer and basic security. We cut infrastructure and polish, which can be added without changing the design."</div>
+</div>
+
+<!-- ============ 2 ============ -->
+<h1 id="s2" class="nobreak" style="margin-top:9mm">3. Guiding principles</h1>
+<p>Six principles drive almost every decision. When a judge asks a "why" question you don't have a prepared answer for, one of these is usually the answer.</p>
+
+<h3>P1. Reminders work without the network</h3>
+<p>The core promise to an elderly user is "you will be reminded". That promise cannot depend on Wi-Fi, mobile data, our server, Groq, or Firebase being up. So every dose reminder is a <b>local notification scheduled on the phone</b>. The server only adds extras on top: the missed-dose backstop and (next step) the caregiver push. <i>Drives: D4, D11, D12, D13, the 7-day window, the 400-notification cap.</i></p>
+
+<h3>P2. Firestore is the source of truth; the API is thin</h3>
+<p>The client reads and writes Firestore directly, and security rules decide who may do what. The API exists only for things a client must not do itself: hold secrets, call the LLM, link two accounts and run timed jobs (and, next, send pushes). Fewer moving parts means less to build and less to break in 24 hours. <i>Drives: D4, D5, D15.</i></p>
+
+<h3>P3. The LLM never decides medical facts</h3>
+<p>Drug identity comes from our brand index, interactions come from DDInter, and dose times come from the deterministic schedule builder. The LLM's job is to <b>understand the request, call the tools, and word the answer</b>. A server-side guard layer re-checks everything it returns. <i>Drives: D8, D9, D10, D14, the guards.</i></p>
+
+<h3>P4. Nothing changes without approval</h3>
+<p>AI output is saved as a <b>proposal</b>. Only the approve endpoint writes medications and doses, after an explicit tap (and fingerprint, if the lock is on). This directly answers the brief's "Trust &amp; control: AI shows why, user approves before any action". <i>Drives: D8, D17, the 30-minute approval window.</i></p>
+
+<h3>P5. Elderly-first UX</h3>
+<p>18 px base font, 56 px primary buttons, icon + text (never colour alone), one primary action per screen, confirmations before anything destructive, 12-hour times with "Morning/Night" labels, voice input with an editable transcript, and (next step) Hindi alongside English. <i>Drives: D16, D22, the caregiver lock.</i></p>
+
+<h3>P6. Collect little, share less</h3>
+<p>Minimal profile fields, an explicit consent screen (part of onboarding, a next step), and nothing identifying sent to the LLM (no name, email, age or uid). Logs never contain medicine names or goal text in production. <i>Drives: D23, the logging rules.</i></p>
+
+<div class="callout say">
+  <span class="label">Say this</span>
+  "Four rules shaped the architecture: reminders never need the internet, the AI never decides medical facts, nothing is saved without the user's approval, and we send the AI as little personal data as possible."
+</div>
+<div class="callout info"><span class="label">In the prototype</span>P1–P4 hold fully in the 10 PM build. From P5, Hindi is deferred; from P6, the consent screen is deferred with the onboarding flow. Data minimisation towards the LLM is unchanged.</div>
+
+<!-- ============ 3 ============ -->
+<h1 id="s3">4. All decisions at a glance (D1–D25)</h1>
+<p class="small muted">D1–D23 are numbered in PLAN.md §4. D24 (the re-scope) and D25 (the in-process missed-dose check) come from PLAN.md §0 and are numbered here for convenience.</p>
+<table class="compact glance">
+  <thead><tr><th style="width:9mm">#</th><th style="width:44mm">Decision</th><th>One-line reason</th><th style="width:34mm">Main alternative rejected</th><th style="width:30mm">10 PM prototype</th></tr></thead>
+  <tbody>
+    <tr><td class="num">D1</td><td>JavaScript (ESM) everywhere, no TypeScript</td><td>One language across client, server, shared; zod + JSDoc instead</td><td>TypeScript (setup time)</td><td><span class="pill">Prototype</span></td></tr>
+    <tr><td class="num">D2</td><td>Capacitor + React web app</td><td>Brief asks for native shell + WebView; 100% reuse for dashboard</td><td>React Native, Flutter</td><td><span class="pill">Prototype (8 or 7 picked in M4)</span></td></tr>
+    <tr><td class="num">D3</td><td>One client codebase, role-based routes</td><td>Patient and caregiver share auth, hooks, components</td><td>Two separate apps</td><td><span class="pill">Prototype</span></td></tr>
+    <tr><td class="num">D4</td><td>Firestore (Spark plan)</td><td>Free, realtime, offline persistence built in, rules</td><td>Postgres / Supabase</td><td><span class="pill">Prototype</span></td></tr>
+    <tr><td class="num">D5</td><td>Thin Node/Express API alongside Firestore</td><td>Secrets, LLM, cross-account linking, missed check (push later)</td><td>Key in client; Cloud Functions (Blaze)</td><td><span class="pill warn">Partly: no FCM yet</span></td></tr>
+    <tr><td class="num">D6</td><td>Express 5</td><td>Async errors reach the error handler; familiar</td><td>Fastify</td><td><span class="pill">Prototype</span></td></tr>
+    <tr><td class="num">D7</td><td>Groq <code>openai/gpt-oss-120b</code>, fallback <code>-20b</code></td><td>Free tier, very low latency, OpenAI-style tool calls</td><td>Gemini, OpenRouter free</td><td><span class="pill">Prototype</span></td></tr>
+    <tr><td class="num">D8</td><td>Final <code>submit_proposal</code> tool with JSON schema</td><td>Structured output without provider-specific JSON mode</td><td>Free-text parsing</td><td><span class="pill">Prototype</span></td></tr>
+    <tr><td class="num">D9</td><td>Interactions from DDInter 2.0</td><td>Free (non-commercial), ~302K pairs, real source to cite</td><td>RxNav (shut down), DrugBank, LLM memory</td><td><span class="pill">Prototype (seed subset)</span></td></tr>
+    <tr><td class="num">D10</td><td>Curated Indian brand → generic map</td><td>Users say "Telma", DDInter knows "telmisartan"</td><td>National database (no free API verified)</td><td><span class="pill">Prototype (~40 seed brands)</span></td></tr>
+    <tr><td class="num">D11</td><td>Local notifications for every dose</td><td>Fire offline, with the app killed, no server</td><td>Server-scheduled FCM reminders</td><td><span class="pill warn">Partly: no follow-up / snooze</span></td></tr>
+    <tr><td class="num">D12</td><td><code>SCHEDULE_EXACT_ALARM</code> + runtime check</td><td>Denied by default on Android 14+; revoking deletes alarms</td><td><code>USE_EXACT_ALARM</code></td><td><span class="pill warn">Partly: request only, no explainer</span></td></tr>
+    <tr><td class="num">D13</td><td>Pre-generated dose events, deterministic IDs</td><td>Idempotent writes, easy queries, simple missed check</td><td>Computing doses on the fly</td><td><span class="pill">Prototype (no top-up)</span></td></tr>
+    <tr><td class="num">D14</td><td><code>shared/</code> workspace package</td><td>Client and server generate identical doses; one test suite</td><td>Duplicated logic</td><td><span class="pill">Prototype (built in M1)</span></td></tr>
+    <tr><td class="num">D15</td><td>Zustand for UI/session; Firestore hooks for data</td><td>Firestore already caches; a second cache is redundant</td><td>Redux, React Query</td><td><span class="pill">Prototype</span></td></tr>
+    <tr><td class="num">D16</td><td>Tailwind v4, class-based dark mode</td><td>Fast styling; dark = one class; large text via rem</td><td>Ionic components</td><td><span class="pill">Prototype</span></td></tr>
+    <tr><td class="num">D17</td><td>Biometric = app lock + Keystore login</td><td>Matches "biometric login" and "caregiver lock"</td><td>Web biometrics; custom PIN</td><td><span class="pill warn">Partly: app lock only</span></td></tr>
+    <tr><td class="num">D18</td><td>Email/password auth</td><td>Spark has no SMS OTP; Google sign-in in WebView needs plugins</td><td>Phone OTP, Google sign-in</td><td><span class="pill">Prototype</span></td></tr>
+    <tr><td class="num">D19</td><td>Hosting: laptop + cloudflared now; Cloud Run later</td><td>8 h, no billing; HTTPS via tunnel; same code deploys to Cloud Run</td><td>Cloud Run now; LAN + cleartext</td><td><span class="pill warn">Revised for prototype</span></td></tr>
+    <tr><td class="num">D20</td><td>30-minute grace before "missed"</td><td>Balance nagging vs. safety; one constant</td><td>—</td><td><span class="pill">Prototype</span></td></tr>
+    <tr><td class="num">D21</td><td>Android only for the demo</td><td>iOS push needs a paid Apple account</td><td>—</td><td><span class="pill">Prototype</span></td></tr>
+    <tr><td class="num">D22</td><td>English + Hindi UI, en-IN / hi-IN voice</td><td>Indian elderly users; accessibility</td><td>More languages (time)</td><td><span class="pill warn">Next step: English only</span></td></tr>
+    <tr><td class="num">D23</td><td>Only medication data + goal text go to the LLM</td><td>Data minimisation</td><td>Sending the full profile</td><td><span class="pill">Prototype</span></td></tr>
+    <tr><td class="num">D24</td><td>Re-scope to a 10 PM prototype</td><td>Finish the demo flows end to end; keep safety</td><td>Keep 24 h scope; drop the AI</td><td><span class="pill">Prototype (PLAN §0)</span></td></tr>
+    <tr><td class="num">D25</td><td>In-process missed-dose check (60 s)</td><td>No scheduler without cloud hosting; same idempotent job</td><td>Cloud Scheduler now; client-side detection</td><td><span class="pill">Prototype</span></td></tr>
+  </tbody>
+</table>
+
+<h2>How the decisions depend on each other</h2>
+<pre class="diagram">
+  Brief: "native shell + WebView"  ──►  D2 Capacitor + React  ──►  D3 one codebase, role routes
+                                              │                          │
+                                              ▼                          ▼
+  Brief: "offline cache"  ──►  D4 Firestore (offline built in)    D16 Tailwind, D15 Zustand
+                                   │          │
+               Spark has no ──────┘          └──► rules let the client write directly
+               Cloud Functions                         │
+                    ▼                                   ▼
+          D5 thin Express API  ◄── needs a host ── D19 laptop + tunnel (later Cloud Run)
+           │        │       │
+   Groq key│   linking│ timer│──► D25 60 s check, D20 30-min grace (FCM push: next)
+           ▼
+  D7 Groq ──► D8 submit_proposal ──► guards use D9 DDInter + D10 brand map + D14 shared/
+
+  Brief: "reminders, offline" ──► D11 local notifications ──► D12 exact alarms ──► D13 dose IDs
+</pre>
+
+<!-- ============ 4 PLATFORM ============ -->
+<h1 id="s4">5. Platform and language</h1>
+<p class="group-intro">These four decisions set the shape of the whole codebase: one language, one UI codebase, wrapped natively for Android and deployed as-is to the web.</p>
+
+<div class="adr">
+<h2><span class="pill">D1</span>JavaScript everywhere (ES modules), no TypeScript<span class="pill st">Prototype</span></h2>
+<table class="adrt">
+<tr><th>Context</th><td>The team requirement was JavaScript. There is one developer driving an AI coding assistant, three packages (client, server, shared) and a hackathon clock (24 hours, later cut to about 8). Every hour spent on tooling is an hour not spent on features.</td></tr>
+<tr><th>Decision</th><td>Plain JavaScript with <code>"type": "module"</code> in every package. <b>zod</b> validates data at runtime; <b>JSDoc</b> documents important function signatures so editors still give hints.</td></tr>
+<tr><th>Why</th><td><ul>
+<li>One language across client, server and shared code; the <code>@ms/shared</code> package is imported directly by Node and by Vite with no build step.</li>
+<li>Our riskiest data is <b>untrusted at runtime</b>: user input, HTTP bodies and LLM output. TypeScript types disappear at runtime, so we would need zod there anyway. zod gives us the checks that actually matter.</li>
+<li>No <code>tsconfig</code> per workspace, no compile step for the shared package, no type wrangling with Capacitor plugins under time pressure.</li></ul></td></tr>
+<tr><th>Rejected</th><td><b>TypeScript</b>: setup and type-fixing cost inside a hackathon window.</td></tr>
+<tr><th>Trade-offs</th><td>Fewer compile-time guarantees (typos in property names are caught later). Softened by: zod at every boundary, JSDoc, small files, and unit tests for every pure function in <code>shared/</code> and every server service.</td></tr>
+<tr><th>In production</th><td>Turn on <code>// @ts-check</code> / <code>checkJs</code> and migrate gradually to TypeScript. JSDoc annotations make that migration cheap.</td></tr>
+</table>
+<div class="callout say"><span class="label">If asked</span>"Our dangerous inputs are user text and AI output, which only runtime validation can check, so we invested in zod schemas instead of compile-time types."</div>
+</div>
+
+<div class="adr">
+<h2><span class="pill">D2</span>Capacitor (8, or 7) + a React web app<span class="pill st">Prototype</span></h2>
+<table class="adrt">
+<tr><th>Context</th><td>The brief literally says "Hybrid app architecture: Native shell + WebView screens". It also needs a web dashboard, and native features: biometric login, notifications, push, offline cache, and voice input.</td></tr>
+<tr><th>Decision</th><td>Build the UI once in React 18 + Vite. Wrap it in a <b>Capacitor Android shell</b> for the patient. The <b>same build</b> is the caregiver dashboard in a browser (prototype: served from the lead's laptop; later Firebase Hosting). Native features come from Capacitor plugins wrapped in <code>client/src/native/*</code>.</td></tr>
+<tr><th>Why</th><td><ul>
+<li>Capacitor <i>is</i> "native shell + WebView": an Android app whose screens are our web app, with a bridge to native APIs.</li>
+<li>100% reuse: the web dashboard is not a second project.</li>
+<li>Maintained plugins exist for every native feature we need (local notifications, push, biometrics, speech, preferences, network, app lifecycle, status bar).</li>
+<li>It is JavaScript (D1), and web developers are productive on day one.</li></ul></td></tr>
+<tr><th>Rejected</th><td><ul>
+<li><b>React Native</b>: renders native views, not a WebView, so it doesn't match the brief, and the dashboard becomes a separate web build.</li>
+<li><b>Flutter</b>: Dart, not JS; and the web target would still be a different stack from our team's skills.</li>
+<li>(General) <b>Cordova</b>: the older generation; Capacitor is its modern successor.</li></ul></td></tr>
+<tr><th>Trade-offs</th><td>WebView rendering is less smooth than native for heavy animation (our UI is simple, so this does not matter). We depend on plugin compatibility with Capacitor 8, which is new. In sprint M4 we read every plugin's peer dependencies on npm and pick Capacitor 8 or 7 for the <b>whole project</b>, so no plugin runs on an unsupported major version.</td></tr>
+<tr><th>In production</th><td>Keep it. Add iOS (every plugin we use also supports iOS).</td></tr>
+</table>
+<div class="callout say"><span class="label">If asked</span>"The brief asked for a native shell with WebView screens. Capacitor is exactly that, and it let one React codebase serve both the patient's Android app and the caregiver's web dashboard."</div>
+</div>
+
+<div class="adr">
+<h2><span class="pill">D3</span>One client codebase, role-based routes<span class="pill st">Prototype</span></h2>
+<table class="adrt">
+<tr><th>Context</th><td>Two kinds of user: the patient (phone) and the caregiver (browser). Both need login, the same data (medicines, doses, alerts) and many of the same components (timeline, chart).</td></tr>
+<tr><th>Decision</th><td>A single React app with two route trees: <code>/p/*</code> for patients and <code>/c/*</code> for caregivers. The tree is chosen by the user's <b>role</b> in their profile, <b>not by platform</b>. Guards (<code>RequireAuth</code>, <code>RequireRole</code>, <code>RequireUnlock</code>) enforce it.</td></tr>
+<tr><th>Why</th><td>Auth, data hooks and components are shared. The caregiver's "patient detail → Today" tab reuses the patient's own Today components in read-only mode. Because routing is by role, a patient can also use the web (handy for the demo laptop) and a caregiver could install the APK to receive pushes (push is a next step).</td></tr>
+<tr><th>Rejected</th><td><b>Two separate apps</b>: double the work, double the bugs, and two places to keep in sync.</td></tr>
+<tr><th>Trade-offs</th><td>The bundle contains both trees. Mitigated by code splitting per role (Vite), so a caregiver doesn't download patient screens they never open. Role checks in the UI are cosmetic; real enforcement is in Firestore rules and the API.</td></tr>
+<tr><th>In production</th><td>Same approach. Possibly separate entry points if bundle size ever matters.</td></tr>
+</table>
+<div class="callout say"><span class="label">If asked</span>"One app, two route trees chosen by role. The security doesn't depend on the routes; the database rules enforce who can read and write what."</div>
+</div>
+
+<div class="adr">
+<h2><span class="pill">D21</span>Android only for the demo<span class="pill st">Prototype</span></h2>
+<table class="adrt">
+<tr><th>Context</th><td>The brief says "Android or iOS". iOS push notifications need a paid Apple Developer account; iOS builds need a Mac and signing setup.</td></tr>
+<tr><th>Decision</th><td>Ship Android only. The web dashboard covers the second platform.</td></tr>
+<tr><th>Why</th><td>Android dominates the Indian phone market, especially among the budget phones many elderly users have. No paid account is needed to sideload a debug APK. All the native plugins we use also support iOS, so nothing in the design blocks iOS later.</td></tr>
+<tr><th>Trade-offs</th><td>No iPhone users in the demo. Some Android-only details (exact-alarm permission, notification channels) would need iOS equivalents later.</td></tr>
+<tr><th>In production</th><td><code>npx cap add ios</code>, APNs setup for push, test the plugins on iOS.</td></tr>
+</table>
+<div class="callout say"><span class="label">If asked</span>"The brief allowed Android or iOS. We chose Android because it is what most elderly users in India own, and iOS push needs a paid account. Every plugin we use supports iOS, so it's an addition, not a rewrite."</div>
+</div>
+
+<!-- ============ 5 DATA & BACKEND ============ -->
+<h1 id="s5">6. Data and backend</h1>
+<p class="group-intro">Where data lives, who is allowed to write it, how doses are represented, and where the server runs.</p>
+
+<div class="adr">
+<h2><span class="pill">D4</span>Firestore on the free Spark plan<span class="pill st">Prototype</span></h2>
+<table class="adrt">
+<tr><th>Context</th><td>The brief requires "backend integration with required database" and a native "offline cache". The caregiver dashboard should update live. No budget.</td></tr>
+<tr><th>Decision</th><td>Cloud Firestore (Firebase Spark plan) as the only database. The client uses <code>persistentLocalCache</code> (IndexedDB) so data and pending writes survive offline. Clients read and write directly; <b>security rules</b> enforce access.</td></tr>
+<tr><th>Why</th><td><ul>
+<li><b>Offline persistence is built in</b>: reads come from the local cache, writes are queued and sync on reconnect. That alone covers the "offline cache" requirement.</li>
+<li><b>Realtime listeners</b> (<code>onSnapshot</code>) make the caregiver dashboard live with no polling code.</li>
+<li>Security rules let the client write directly, so we don't need an API endpoint for every action.</li>
+<li>Free, managed, scales automatically.</li></ul></td></tr>
+<tr><th>Rejected</th><td><b>Postgres / Supabase</b>: we would have to build offline sync ourselves (local store, queue, conflict handling), and free Supabase projects pause after 7 idle days.</td></tr>
+<tr><th>Trade-offs</th><td><ul>
+<li>NoSQL: no joins. We denormalize (e.g. <code>brandName</code> copied onto dose events) and need composite/collection-group indexes for the server jobs.</li>
+<li>Spark quotas: 50K reads and 20K writes per day. Fine for a demo; budget math in the architecture doc.</li>
+<li>Rules become part of the security model and must be tested. Prototype: the §12.2 rules are pasted into the Firebase console and checked by hand with two accounts; emulator tests are a next step.</li>
+<li>Vendor lock-in to Firebase.</li></ul></td></tr>
+<tr><th>In production</th><td>Move to the Blaze (pay-as-you-go) plan, no code change. Choose the Firestore location deliberately for latency and data residency. Add App Check.</td></tr>
+</table>
+<div class="callout say"><span class="label">If asked</span>"Firestore gave us the offline cache and the live dashboard for free. Building offline sync on Postgres would have eaten most of our build time."</div>
+</div>
+
+<div class="adr">
+<h2><span class="pill">D5</span>A thin Node/Express API in addition to Firestore<span class="pill warn st">Partly: no FCM yet</span></h2>
+<table class="adrt">
+<tr><th>Context</th><td>Some things must never run in the client: anything holding a secret, anything that crosses user accounts, and anything on a timer. Cloud Functions would do this but require the paid Blaze plan.</td></tr>
+<tr><th>Decision</th><td>A small Express API does exactly five jobs: (1) hold the <b>Groq key</b> and run the agent; (2) host the <b>in-memory drug index</b> and interaction lookup; (3) <b>link caregivers</b> to patients across accounts; (4) run the <b>missed-dose check</b> (prototype: in-process every 60 s, D25; later Cloud Scheduler); (5) send <b>FCM pushes</b> <span class="pill warn">Next step</span>. Everything else goes straight to Firestore. Prototype host: the lead's laptop behind a cloudflared tunnel (D19).</td></tr>
+<tr><th>Why</th><td><ul>
+<li>An API key in a client bundle is public; anyone can extract it. The key must live server-side.</li>
+<li>Linking needs to update two users' documents (<code>caregiverIds</code> on the patient, <code>patientIds</code> on the caregiver) after checking a secret code. Rules can't safely let user A write user B's document, so the server does it with the Admin SDK inside a transaction.</li>
+<li>Sending FCM messages requires admin credentials.</li>
+<li>Something must notice a missed dose even if the patient's phone is off. That needs a timed job on the server.</li></ul></td></tr>
+<tr><th>Rejected</th><td><b>Firebase-only with the key in the client</b>: fails the first security question. <b>Cloud Functions</b>: needs Blaze billing.</td></tr>
+<tr><th>Trade-offs</th><td>A second deployable. The Admin SDK <b>bypasses</b> security rules, so server code must check ownership itself (e.g. approve checks <code>proposal.uid === req.user.uid</code>).</td></tr>
+<tr><th>In production</th><td>Keep the same split; possibly move the job to Cloud Functions on Blaze.</td></tr>
+</table>
+<div class="callout say"><span class="label">If asked</span>"The API only exists for things a phone must never do: hold the AI key, link two accounts and run the missed-dose check, and next, send pushes. Everything else goes directly to Firestore under security rules."</div>
+</div>
+
+<div class="adr">
+<h2><span class="pill">D6</span>Express 5<span class="pill st">Prototype</span></h2>
+<table class="adrt">
+<tr><th>Context</th><td>We need a small HTTP framework with middleware for auth, validation, rate limits and security headers.</td></tr>
+<tr><th>Decision</th><td>Express 5, with middleware in a fixed order: pino-http → helmet → CORS allowlist → JSON body (32 kb) → global rate limit → routes → 404 → error handler.</td></tr>
+<tr><th>Why</th><td>In Express 5, a rejected promise from an <code>async</code> route handler goes straight to the error handler, so we need no <code>asyncHandler</code> wrappers. Everyone knows Express; the ecosystem (helmet, cors, express-rate-limit, supertest) is mature.</td></tr>
+<tr><th>Rejected</th><td><b>Fastify</b>: fine and faster in benchmarks, but less familiar.</td></tr>
+<tr><th>Trade-offs</th><td>Raw framework throughput is lower than Fastify's. It doesn't matter: our latency is dominated by the LLM call and Firestore, not by routing.</td></tr>
+<tr><th>In production</th><td>Keep it.</td></tr>
+</table>
+<div class="callout say"><span class="label">If asked</span>"Our bottleneck is the LLM, not the web framework. Express 5 handles async errors natively and everyone on the team knows it."</div>
+</div>
+
+<div class="adr">
+<h2><span class="pill">D13</span>Dose events pre-generated with deterministic IDs<span class="pill st">Prototype</span></h2>
+<table class="adrt">
+<tr><th>Context</th><td>We need a record for every scheduled dose so it can be marked taken, skipped or missed, shown on Today, counted in adherence charts, and reminded about.</td></tr>
+<tr><th>Decision</th><td>Generate a <code>doseEvents</code> document for every dose for the next 7 days. Its ID is <code>${medId}_${yyyyMMdd}_${HHmm}</code>, built from the user's <b>local (IST)</b> date and time, e.g. <code>abc123_20261205_0830</code>.</td></tr>
+<tr><th>Why</th><td><ul>
+<li><b>Idempotent writes</b>: generating the same dose twice writes the same document, so it's always safe to regenerate (e.g. the planned launch-time top-up merges only missing IDs).</li>
+<li>Easy queries: "today" is a range on <code>scheduledAt</code>.</li>
+<li>The missed-dose job is a simple query for <code>status == 'pending' AND scheduledAt &lt; now − 30 min</code>.</li>
+<li>Notification IDs are derived by hashing the dose ID, so the phone can find and cancel "the reminder for this dose" without storing a mapping.</li>
+<li>Readable in the Firestore console during debugging and the demo.</li></ul></td></tr>
+<tr><th>Rejected</th><td><b>Computing doses on the fly</b> from the schedule: there would be no document to mark taken or missed, and no history.</td></tr>
+<tr><th>Trade-offs</th><td>When a medicine's times change, future pending doses must be deleted and regenerated (handled by edit, a next step; the prototype has add and delete). Without the top-up job, the prototype's window is the 7 days generated at save or approve. IDs are tied to the user's timezone (India has no daylight saving, so this is stable). Storage grows with history (tiny per document).</td></tr>
+<tr><th>In production</th><td>Same scheme; archive old dose events after a retention period.</td></tr>
+</table>
+<div class="callout say"><span class="label">If asked</span>"Every dose has a predictable ID like medicine_date_time. That makes every write safe to repeat, which is what you want when phones go offline and come back."</div>
+</div>
+
+<div class="adr">
+<h2><span class="pill">D14</span>A <code>shared/</code> workspace package<span class="pill st">Prototype</span></h2>
+<table class="adrt">
+<tr><th>Context</th><td>Doses are created in two places: on the phone (manual add, works offline) and on the server (approving an AI proposal). The agent's <code>build_schedule</code> tool and the guards also need the schedule logic.</td></tr>
+<tr><th>Decision</th><td>An npm workspace package <code>@ms/shared</code> with pure functions and no Firebase imports: <code>constants.js</code>, <code>schedule.js</code> (<code>buildSchedule</code>), <code>doseEvents.js</code> (<code>generateDoseEvents</code>), <code>ids.js</code> (<code>doseEventId</code>, <code>notificationId</code>) and <code>schemas.js</code> (zod).</td></tr>
+<tr><th>Why</th><td>Client and server produce <b>identical</b> dose IDs and times, so a dose created on the phone and one created by the server never disagree. One implementation means one set of tests. The same zod schema validates the medication form on the client and the API body on the server.</td></tr>
+<tr><th>Rejected</th><td><b>Duplicated logic</b> in client and server: guaranteed drift bugs (two slightly different ID formats would create duplicate doses).</td></tr>
+<tr><th>Trade-offs</th><td>Must stay free of browser-only or Node-only APIs. Monorepo setup is slightly more complex (npm workspaces).</td></tr>
+<tr><th>In production</th><td>Keep it; publish internally if more services appear.</td></tr>
+</table>
+<div class="callout say"><span class="label">If asked</span>"The schedule and dose logic is written once, tested once, and used by both the phone and the server, so they can't disagree about when a dose is due."</div>
+</div>
+
+<div class="adr">
+<h2><span class="pill">D19</span>Hosting: laptop + cloudflared tunnel now, Cloud Run (asia-south1) next<span class="pill warn st">Revised for prototype</span></h2>
+<table class="adrt">
+<tr><th>Context</th><td>The API needs a host with HTTPS that a phone on mobile data can reach. The original plan was Cloud Run in Mumbai with Cloud Scheduler and Firebase Hosting. When the deadline moved to 10 PM, the time to set up GCP billing, secrets, a container deploy and a scheduler became a real risk. The brief allows "GCP or any free hosting".</td></tr>
+<tr><th>Decision</th><td><span class="pill">Prototype</span> The API (Node) and the web app run on the <b>lead's laptop</b>. The phone reaches the API through a <b>cloudflared tunnel</b>, which gives a public HTTPS URL (<code>*.trycloudflare.com</code>) pointing at the laptop. The server sets <code>trust proxy</code> (so rate limits see real client IPs) and its CORS check allows <code>*.trycloudflare.com</code>. The tunnel URL becomes <code>VITE_API_BASE_URL</code> in the APK.<br>
+<span class="pill warn">Next step</span> Cloud Run in <b>asia-south1</b> with Secret Manager, Cloud Scheduler for the missed-dose job, and Firebase Hosting for the web; Render + cron-job.org if no GCP billing is available.</td></tr>
+<tr><th>Why</th><td><ul>
+<li>Zero deploy time and no billing account during an 8-hour build.</li>
+<li>HTTPS without certificates. Android blocks cleartext HTTP by default, so a plain LAN IP would need a debug network-security exception.</li>
+<li>It works from anywhere the phone has internet, not only on the same Wi-Fi.</li>
+<li>Nothing is lost: the server is a stateless app factory with zod-validated environment config, so the same code deploys to Cloud Run unchanged.</li></ul></td></tr>
+<tr><th>Rejected</th><td><ul>
+<li><b>Cloud Run now</b>: billing, IAM, secrets and scheduler setup eat sprint time; also cold starts on scale-to-zero.</li>
+<li><b>LAN IP + cleartext</b>: needs a debug network config, and venue Wi-Fi often isolates clients from each other.</li>
+<li><b>A VM</b>: manual setup, patching and TLS; no autoscaling.</li></ul></td></tr>
+<tr><th>Trade-offs</th><td><ul>
+<li><b>Single point of failure</b>: if the laptop sleeps, loses power or loses Wi-Fi, the API is gone (reminders, Today and offline marking still work on the phone).</li>
+<li>A quick-tunnel URL changes when cloudflared restarts, and the URL is baked into the APK. So the final APK is built in M8 against a running tunnel, and the tunnel must stay up until the demo. A named tunnel with a fixed hostname would avoid this (needs a Cloudflare account and domain; verify if time allows).</li>
+<li>Not scalable and not a production setup; it is honest prototype hosting.</li></ul></td></tr>
+<tr><th>Mitigations</th><td>Laptop on power with sleep disabled; tunnel started once and left running; <code>/health</code> checked through the tunnel just before judging; a backup screen recording.</td></tr>
+<tr><th>In production</th><td>Cloud Run in asia-south1 (minimum one instance to avoid cold starts), Secret Manager, a least-privilege service account, Cloud Scheduler with OIDC auth, Firebase Hosting for the dashboard.</td></tr>
+</table>
+<div class="callout say"><span class="label">If asked</span>"For an 8-hour prototype we run the API on a laptop and expose it over HTTPS with a Cloudflare tunnel. The server is stateless and container-ready, so moving it to Cloud Run in Mumbai is a deploy, not a rewrite."</div>
+</div>
+
+<div class="adr">
+<h2><span class="pill">D25</span>An in-process missed-dose check every 60 s, instead of Cloud Scheduler<span class="pill st">Prototype</span></h2>
+<p class="small muted">From PLAN.md §0 and sprint M7; numbered D25 in this document only.</p>
+<table class="adrt">
+<tr><th>Context</th><td>A missed dose must be detected even if the patient's phone is off; that is the server's job. The full design uses Cloud Scheduler to call <code>/jobs/check-missed</code> every 5 minutes, but there is no Cloud Run deployment in the prototype (D19).</td></tr>
+<tr><th>Decision</th><td>The server runs the same <code>checkMissed()</code> on a <code>setInterval</code> every <b>60 seconds</b> (<code>MISSED_CHECK_INTERVAL_SEC=60</code>). <code>POST /jobs/check-missed</code> stays available with the <code>X-Jobs-Secret</code> header (constant-time compare) to trigger it by hand during the demo. Alerts use deterministic IDs and Firestore <code>.create()</code>, so repeated runs never duplicate an alert.</td></tr>
+<tr><th>Why</th><td>No scheduler is needed when the server is a long-running process. 60 seconds gives fast feedback in a live demo. Because it is the same idempotent function, moving to Cloud Scheduler later is configuration, not code.</td></tr>
+<tr><th>Rejected</th><td><ul>
+<li><b>Cloud Scheduler now</b>: needs a public, stable service URL and GCP setup.</li>
+<li><b>cron-job.org against the tunnel</b>: the quick-tunnel URL can change.</li>
+<li><b>Detecting missed doses on the patient's phone</b>: defeats the purpose, because the phone may be off, which is exactly when the family needs to know.</li></ul></td></tr>
+<tr><th>Trade-offs</th><td><ul>
+<li>It only runs while the laptop server runs.</li>
+<li>With several server instances it would run on each of them. That is safe because the job is idempotent, but wasteful.</li>
+<li>Without FCM the alert is not pushed: it appears live on the caregiver dashboard, so the caregiver must have the dashboard open.</li></ul></td></tr>
+<tr><th>In production</th><td>Cloud Scheduler every 5 minutes with OIDC-authenticated calls, plus FCM push to caregivers.</td></tr>
+</table>
+<div class="callout say"><span class="label">If asked</span>"The missed-dose check runs inside our server every minute, and we can trigger it by hand. It's idempotent, so in production we'd point Cloud Scheduler at the same endpoint."</div>
+</div>
+
+<div class="adr">
+<h2><span class="pill">D20</span>A 30-minute grace period before a dose counts as "missed"<span class="pill st">Prototype</span></h2>
+<table class="adrt">
+<tr><th>Context</th><td>Elderly users often take a dose a little late. Alerting the caregiver at the exact minute would be noisy and stressful; waiting hours would be unsafe.</td></tr>
+<tr><th>Decision</th><td><code>MISSED_GRACE_MINUTES = 30</code>, one constant in <code>shared/constants.js</code>. A dose still pending 30 minutes after its time is marked missed by the server check and an alert is created. Prototype: the check runs every 60 s (D25) and the alert appears live on the caregiver dashboard. Full design: every 5 minutes via Cloud Scheduler, plus a push to the caregiver.</td></tr>
+<tr><th>Why</th><td>Balances nagging against safety. In the full design the phone's own "Did you take it?" follow-up also fires at +30 min (a next step), so the patient is nudged at the same point the caregiver is told. In the prototype the alert reaches the dashboard within about 31 minutes; with the planned 5-minute scheduler it would be 30–35 minutes.</td></tr>
+<tr><th>Trade-offs</th><td>One value for all medicines; some medicines are more time-critical than others. A late "taken" after "missed" is still allowed (<code>missed → taken</code>) and shows as "taken late".</td></tr>
+<tr><th>In production</th><td>Make it configurable per medicine or per patient, set with the caregiver or doctor.</td></tr>
+</table>
+<div class="callout say"><span class="label">If asked</span>"Thirty minutes is a single constant. It's long enough not to panic the family over a slightly late dose, and short enough to act on. In production we'd make it per-medicine."</div>
+</div>
+
+<!-- ============ 6 AI ============ -->
+<h1 id="s6">7. AI decisions</h1>
+<p class="group-intro">Which model, how its output is structured, and where its medical facts come from. The detailed agent design and safety guards are in the "AI Usage and Security" document.</p>
+
+<div class="adr">
+<h2><span class="pill">D7</span>Groq <code>openai/gpt-oss-120b</code>, with <code>openai/gpt-oss-20b</code> as fallback<span class="pill st">Prototype</span></h2>
+<table class="adrt">
+<tr><th>Context</th><td>We need an LLM with reliable tool (function) calling, low latency for a live demo, and a free tier that survives a hackathon.</td></tr>
+<tr><th>Decision</th><td>Groq-hosted <code>openai/gpt-oss-120b</code>. On a 429 (rate limited) or 5xx from Groq, retry <b>once</b> with <code>openai/gpt-oss-20b</code>. Temperature 0.2, max 1,500 completion tokens per call.</td></tr>
+<tr><th>Why</th><td>Free tier; very low latency (good for a live demo); OpenAI-compatible tool calling via <code>groq-sdk</code>. The Llama 3.x model IDs we might otherwise have used were removed for free users on 2026-08-16.</td></tr>
+<tr><th>Rejected</th><td><b>Gemini</b>: per-project rate limits not published, so we couldn't plan around them. <b>OpenRouter free</b>: 50 requests/day is too few for development plus evaluation plus demo.</td></tr>
+<tr><th>Trade-offs</th><td>Free-tier rate limits and third-party availability. Mitigations: fallback model, per-uid rate limit on our side, and a recorded backup video. Data leaves our backend to a third party, which is why D23 minimises what we send.</td></tr>
+<tr><th>In production</th><td>A paid tier with a data-processing agreement; evaluate hosting region; keep the provider swappable (the loop is provider-neutral thanks to D8).</td></tr>
+</table>
+<div class="callout say"><span class="label">If asked</span>"We picked Groq for speed and a free tier with solid tool calling, and we fall back to a smaller model automatically. The model only orchestrates; the medical facts come from our own tools."</div>
+</div>
+
+<div class="adr">
+<h2><span class="pill">D8</span>Agent output arrives through a final <code>submit_proposal</code> tool<span class="pill st">Prototype</span></h2>
+<table class="adrt">
+<tr><th>Context</th><td>The app needs structured output (medications, times, warnings, reasons) to render a proposal card and later write it to the database. Free-text answers are unreliable to parse.</td></tr>
+<tr><th>Decision</th><td>The agent has six tools; the last one, <code>submit_proposal</code>, takes the full proposal as JSON-schema parameters and <b>ends the loop</b>. The server validates it with the zod <code>proposalSchema</code>. If validation fails, one "repair round" sends the error back to the model; if that fails too, the user sees "Add manually".</td></tr>
+<tr><th>Why</th><td>Forces structured output using plain tool calling, which every major provider supports, instead of a provider-specific JSON mode. The schema doubles as documentation for the model.</td></tr>
+<tr><th>Rejected</th><td><b>Free-text parsing</b> (regex or "please answer in JSON"): fragile and unsafe for medical data.</td></tr>
+<tr><th>Trade-offs</th><td>Models occasionally send malformed arguments. Handled by: invalid JSON args become a tool error the model can correct, the repair round, and deterministic re-grounding after parsing.</td></tr>
+<tr><th>In production</th><td>Keep it; add structured-output modes where available as an extra layer.</td></tr>
+</table>
+<div class="callout say"><span class="label">If asked</span>"The AI can only finish by calling one tool with a strict schema, which we validate on the server. No schema, no proposal."</div>
+</div>
+
+<div class="adr">
+<h2><span class="pill">D9</span>Drug interactions from DDInter 2.0, by generic name<span class="pill st">Prototype</span></h2>
+<table class="adrt">
+<tr><th>Context</th><td>The brief asks us to "flag conflicts as ask doctor/pharmacist warnings". Interaction data must come from a citable source, not from the LLM's memory.</td></tr>
+<tr><th>Decision</th><td>Use DDInter 2.0 (about 302K drug–drug pairs with severity levels). The data team filters it to the generics in our brand list and builds <code>ddinter_pairs.json</code>, keyed by sorted lower-case pair <code>"a|b"</code>. Lookups are in-memory.</td></tr>
+<tr><th>Why</th><td>Free for non-commercial use (CC BY-NC-SA 4.0), large, and gives a severity (major / moderate / minor) we can show with a source link. NIH's RxNav interaction API, the usual free choice, was shut down in January 2024.</td></tr>
+<tr><th>Rejected</th><td><b>RxNav</b>: discontinued. <b>DrugBank</b>: licensed. <b>LLM knowledge</b>: hallucination risk, no citation.</td></tr>
+<tr><th>Trade-offs</th><td>Non-commercial licence (a commercial product needs a licensed source). DDInter itself says its data is incomplete, so our wording is "Not finding an interaction does not mean it is safe". It works on generic names, so we need D10 and a synonyms file (paracetamol → acetaminophen).</td></tr>
+<tr><th>In production</th><td>License a commercial interaction database and keep the same lookup interface.</td></tr>
+</table>
+<div class="callout say"><span class="label">If asked</span>"Interactions come from DDInter, a published database, and every warning shows its source. The AI cannot add or remove one; the server re-checks every pair itself."</div>
+</div>
+
+<div class="adr">
+<h2><span class="pill">D10</span>A curated brand → generic map for Indian medicines<span class="pill st">Prototype</span></h2>
+<table class="adrt">
+<tr><th>Context</th><td>Indian patients say "Telma 40" or "Glycomet", not "telmisartan" or "metformin". DDInter only knows generics.</td></tr>
+<tr><th>Decision</th><td>The data team curates <code>brands.csv</code> (~150 common brands across BP, diabetes, cholesterol, thyroid, antiplatelets, acidity, pain/fever, vitamins), with generics, strength, form, default frequency and default meal relation. <code>build-brands.js</code> validates it into <code>brands.json</code>. <span class="pill">Prototype</span> About 40 seed brands (marked SEED) in <code>server/data/</code>, plus a bundled list in the client for offline autocomplete, until the data team delivers.</td></tr>
+<tr><th>Why</th><td>Recognises what users actually say, including through voice. ~40 seed brands cover the demo script; ~150 would cover the common chronic conditions of elderly users.</td></tr>
+<tr><th>Rejected</th><td>A full national drug database: no free API that we could verify in time.</td></tr>
+<tr><th>Trade-offs</th><td>Coverage gaps: an unknown brand gets "We couldn't identify X, please check the name or add it manually". Default meal relations come from common label guidance and <b>must be double-checked</b> by the data team; the user can always change them. A Kaggle dataset can speed up drafting, but every row is checked by hand.</td></tr>
+<tr><th>In production</th><td>Licensed or government drug master data; pharmacist review of defaults.</td></tr>
+</table>
+<div class="callout say"><span class="label">If asked</span>"We map Indian brand names to generics with a hand-checked list. If we don't recognise a medicine we say so, rather than guess."</div>
+</div>
+
+<!-- ============ 7 NATIVE ============ -->
+<h1 id="s7">8. Native and Android</h1>
+<p class="group-intro">How reminders are delivered reliably, and how biometrics protect the user. Implementation detail is in the "Android Development" and "Native Layer (Capacitor)" documents.</p>
+
+<div class="adr">
+<h2><span class="pill">D11</span>Local notifications for every dose reminder<span class="pill warn st">Partly: no follow-up / snooze</span></h2>
+<table class="adrt">
+<tr><th>Context</th><td>A reminder that depends on the network fails exactly when elderly users are most likely to be offline (no data pack, weak signal, phone in airplane mode).</td></tr>
+<tr><th>Decision</th><td>Every dose reminder is a <b>local notification</b> scheduled on the phone by <code>@capacitor/local-notifications</code>, with a <b>Taken</b> action button. FCM (server push) is reserved <b>only</b> for caregiver alerts. <span class="pill">Prototype</span> reminder + Taken action. <span class="pill warn">Next step</span> the +30-minute follow-up, Snooze 10 min, and FCM for caregivers.</td></tr>
+<tr><th>Why</th><td>Local notifications fire with no network, no server, and the app killed. The phone keeps the schedule in sync with the dose events via <code>syncReminders()</code>, which runs on launch, on resume, and when the dose list changes.</td></tr>
+<tr><th>Rejected</th><td><b>Server-scheduled FCM reminders</b>: fail offline, depend on our server and Google's push delivery, and add latency.</td></tr>
+<tr><th>Trade-offs</th><td>Android limits how many alarms an app may schedule (~500), so we cap at 400 and keep a 7-day window. Battery-saving modes on some OEM phones (Xiaomi, Oppo and others) can delay alarms; the planned onboarding asks the user to disable battery optimisation (for the demo we set it by hand on the demo phone).</td></tr>
+<tr><th>In production</th><td>Same; add text-to-speech reading of the reminder (stretch).</td></tr>
+</table>
+<div class="callout say"><span class="label">If asked</span>"Reminders are scheduled on the phone itself, so they fire even in airplane mode with the app closed. Our server is not on the critical path for a reminder."</div>
+</div>
+
+<div class="adr">
+<h2><span class="pill">D12</span>Exact alarms via <code>SCHEDULE_EXACT_ALARM</code>, checked on every launch<span class="pill warn st">Partly: no explainer</span></h2>
+<table class="adrt">
+<tr><th>Context</th><td>Android can batch and delay ordinary ("inexact") alarms to save battery, particularly in Doze mode (the deep-sleep state an idle phone enters). A medicine reminder 20 minutes late is a bad reminder. On Android 14+, the exact-alarm permission is <b>denied by default</b> for newly installed apps, and if the user revokes it, Android <b>deletes</b> the app's scheduled exact alarms.</td></tr>
+<tr><th>Decision</th><td>Declare <code>SCHEDULE_EXACT_ALARM</code>. On every launch and resume, call <code>checkExactNotificationSetting()</code>; if not granted, open the system setting with <code>changeExactNotificationSetting()</code>. Schedule with <code>allowWhileIdle: true</code>. After the check, re-run <code>syncReminders()</code> to restore any deleted alarms. <span class="pill">Prototype</span> the check and the permission request. <span class="pill warn">Next step</span> the plain-language explainer screen before the system screen, and the "Reminders are off" banner.</td></tr>
+<tr><th>Why</th><td>This is the permission Google intends for apps where exact timing matters to the user, and it can be granted at runtime. Checking every launch covers revocation.</td></tr>
+<tr><th>Rejected</th><td><code>USE_EXACT_ALARM</code> (granted automatically): Google Play allows it only for alarm-clock and calendar apps. It would be acceptable in a sideloaded demo APK, but it is the wrong choice for a real product.</td></tr>
+<tr><th>Trade-offs</th><td>One extra step that elderly users may find confusing. The full design softens it with an explainer screen and a "Reminders are off, tap to enable" banner on Today; the prototype only shows the system screen, which is acceptable because the team sets up the demo phone.</td></tr>
+<tr><th>In production</th><td>Same, plus a periodic self-test notification and OEM-specific battery guidance.</td></tr>
+</table>
+<div class="callout say"><span class="label">If asked</span>"Android 14 denies exact alarms by default, so we send the user to the setting and check again on every launch, because revoking it silently deletes the alarms. The friendly explainer screen is our next step."</div>
+</div>
+
+<div class="adr">
+<h2><span class="pill">D17</span>Biometric = app lock + login via Keystore credentials<span class="pill warn st">Partly: app lock only</span></h2>
+<table class="adrt">
+<tr><th>Context</th><td>The brief lists "biometric login" as a must-have native feature and "biometrics (caregiver lock)" in the scenario. Elderly users may also hand their phone to grandchildren, or tap things by accident.</td></tr>
+<tr><th>Decision</th><td>Using <code>@capgo/capacitor-native-biometric</code>:
+<ul>
+<li><span class="pill">Prototype</span> <b>App lock</b>: after time in the background the app locks and asks for a fingerprint on resume. Sprint M6 sets <b>2 minutes</b>; PLAN §8.3 still says 5 minutes (confirm the final constant in the build).</li>
+<li><span class="pill">Prototype</span> <b>Caregiver lock</b>: <code>requireUnlock()</code> before deleting a medicine and before approving an AI proposal, with the device PIN/pattern as a fallback. <span class="pill warn">Next step</span> the same lock on edit (not in the prototype), turning reminders off and changing meal times.</li>
+<li><span class="pill warn">Next step</span> <b>Biometric login</b>: after the first password login, offer "Use fingerprint next time?". If yes, store the credentials in the Android Keystore (hardware-backed secure storage), released only after a fingerprint/face check.</li></ul></td></tr>
+<tr><th>Why</th><td>Covers both phrases in the brief with one plugin. Credentials never leave secure hardware. The caregiver lock stops accidental or unauthorised changes to a medicine schedule. <b>Why login was cut for 10 PM:</b> it needs credential storage, an enable flow after login and logout clean-up; the app lock already demonstrates biometrics, and Firebase keeps the user signed in, so the fingerprint is what the user sees every day.</td></tr>
+<tr><th>Rejected</th><td><b>Biometrics on the web</b>: not available in our setup (and the caregiver web view is read-only anyway). <b>A custom in-app PIN</b>: weaker, more UI to build, another secret for an elderly user to remember.</td></tr>
+<tr><th>Trade-offs</th><td>The brief's "biometric login" is only partly met in the prototype (see the gap note in section 2). For the planned login, we would store the <b>password</b> in the Keystore rather than a refresh token. It's hardware-protected and gated by biometrics, simple and secure enough for a demo, but a token-based approach is better practice. On web the plugin is a mock, so <code>requireUnlock</code> is a no-op and the toggle is hidden.</td></tr>
+<tr><th>In production</th><td>Store a refresh token (or use a custom-token flow) instead of the password; consider passkeys.</td></tr>
+</table>
+<div class="callout say"><span class="label">If asked</span>"In the prototype the fingerprint unlocks the app and is required before anyone deletes a medicine or approves an AI proposal. Fingerprint login with credentials in the hardware Keystore is designed and is our next step; for production we'd store a token there instead of the password."</div>
+</div>
+
+<!-- ============ 8 UX ============ -->
+<h1 id="s8">9. UX, frontend and languages</h1>
+
+<div class="adr">
+<h2><span class="pill">D15</span>Zustand for UI/session state only; Firestore hooks for data<span class="pill st">Prototype</span></h2>
+<table class="adrt">
+<tr><th>Context</th><td>React apps often add Redux or React Query to cache server data. Firestore already keeps a local cache and pushes updates through listeners.</td></tr>
+<tr><th>Decision</th><td>Two small Zustand stores: <code>session</code> (user, profile, role, unlocked, lastBackgroundAt) and <code>ui</code> (theme, largeText, online, toasts). All data comes from hooks (<code>useMedications</code>, <code>useDoseEvents</code>, <code>useAlerts</code>, …) that wrap <code>onSnapshot</code> and return <code>{ data, loading, error, fromCache }</code>.</td></tr>
+<tr><th>Why</th><td>A second cache on top of Firestore's would be redundant and could go stale. <code>fromCache</code> comes from snapshot metadata and drives the "showing saved data" hint. Zustand is tiny, with no boilerplate.</td></tr>
+<tr><th>Rejected</th><td><b>Redux</b> (boilerplate), <b>React Query</b> (duplicates Firestore's cache).</td></tr>
+<tr><th>Trade-offs</th><td>Components depend on Firestore directly through hooks, which ties the UI to Firebase. Acceptable; the hooks are the single seam if we ever switch.</td></tr>
+<tr><th>In production</th><td>Same.</td></tr>
+</table>
+<div class="callout say"><span class="label">If asked</span>"Firestore is already our cache and our live-update channel, so we only keep UI state like theme and lock status in Zustand."</div>
+</div>
+
+<div class="adr">
+<h2><span class="pill">D16</span>Tailwind CSS v4 with class-based dark mode<span class="pill st">Prototype</span></h2>
+<table class="adrt">
+<tr><th>Context</th><td>Native must-haves include a light/dark theme; elderly users need large text; every screen must work in light, dark and large-text modes.</td></tr>
+<tr><th>Decision</th><td>Tailwind v4 via <code>@tailwindcss/vite</code>. Colours are CSS variables (theme tokens) on <code>:root</code> and <code>.dark</code>. Dark mode is the custom variant <code>@custom-variant dark (&amp;:where(.dark, .dark *));</code>, toggled by one class on <code>&lt;html&gt;</code>. Large text sets the root font from 18 px to 22 px; everything is in <code>rem</code>, so the whole layout scales.</td></tr>
+<tr><th>Why</th><td>Very fast to style; no hard-coded colours; three theme modes (system, light, dark) with one line of JS; large-text mode is free once sizes are in rem.</td></tr>
+<tr><th>Rejected</th><td><b>A component library like Ionic</b>: learning cost and heavier; its mobile look would also fight our elderly-first sizing rules.</td></tr>
+<tr><th>Trade-offs</th><td>We build our own small component kit (Button, BigButton, Card, Sheet, Toggle, Stepper, …). That is a few hours of work but gives full control over touch target sizes and contrast.</td></tr>
+<tr><th>In production</th><td>Same; formal WCAG audit.</td></tr>
+</table>
+<div class="callout say"><span class="label">If asked</span>"Dark mode is one class on the page and large text is one font size, because every size is relative. That's why all screens work in all three modes."</div>
+</div>
+
+<div class="adr">
+<h2><span class="pill">D22</span>English + Hindi UI; en-IN / hi-IN voice<span class="pill warn st">Next step: English only now</span></h2>
+<table class="adrt">
+<tr><th>Context</th><td>Target users are elderly Indians, many more comfortable in Hindi than English, and many who find typing hard.</td></tr>
+<tr><th>Decision</th><td><span class="pill warn">Next step</span> i18next with <code>en.json</code> and <code>hi.json</code>; every visible string goes through <code>t('key')</code>. Voice uses Android's speech recogniser with hard-coded <code>en-IN</code> / <code>hi-IN</code>. The agent replies in the user's locale.<br><span class="pill">Prototype</span> English UI with short, plain strings written directly in JSX (CLAUDE.md prototype rule); English voice input. The agent's safety layer still has its Hindi parts: the Hindi doctor/pharmacist suffix, Hindi forbidden-phrase patterns and Hindi emergency phrases (e.g. "बेहोश", "सीने में दर्द").</td></tr>
+<tr><th>Why</th><td>Accessibility for the actual users. Locale codes are hard-coded because the plugin's <code>getSupportedLanguages()</code> doesn't work on Android 13+.</td></tr>
+<tr><th>Rejected</th><td>More Indian languages: no time to translate and test properly.</td></tr>
+<tr><th>Trade-offs</th><td>Hindi was already first on the original 24-hour cut list. With 8 hours it was cut up front: translation and review take time, and an untested Hindi UI is worse than a clear English one. The cost is retrofitting: plain strings must later be moved into i18n keys (a mechanical pass).</td></tr>
+<tr><th>In production</th><td>Add Tamil, Telugu, Bengali, Marathi and others with native-speaker review.</td></tr>
+</table>
+<div class="callout say"><span class="label">If asked</span>"Hindi is designed in but cut from the 10 PM build so we could finish the core flows; the safety checks already understand Hindi emergency phrases. A Hindi UI is one of our first next steps, because that is what many of our users speak."</div>
+</div>
+
+<!-- ============ 9 PRIVACY ============ -->
+<h1 id="s9" class="nobreak" style="margin-top:9mm">10. Identity and privacy</h1>
+
+<div class="adr">
+<h2><span class="pill">D18</span>Email/password authentication<span class="pill st">Prototype</span></h2>
+<table class="adrt">
+<tr><th>Context</th><td>We need sign-in for two roles on Android and web. Phone OTP is the most familiar method in India, but SMS OTP in Firebase is not available on the Spark plan; Google sign-in inside a WebView needs extra native plugins.</td></tr>
+<tr><th>Decision</th><td>Firebase Auth with email and password. On native, auth persistence uses IndexedDB (<code>initializeAuth(..., indexedDBLocalPersistence)</code>) to avoid WebView popup/redirect problems. Firebase keeps the user signed in, and in the prototype the fingerprint app lock is what they see daily; the planned biometric login (D17) would remove even the occasional password.</td></tr>
+<tr><th>Why</th><td>Works on the free plan, on web and in the WebView, with zero extra plugins.</td></tr>
+<tr><th>Rejected</th><td><b>Phone OTP</b> (Blaze plan only). <b>Google sign-in</b> (WebView complications).</td></tr>
+<tr><th>Trade-offs</th><td>Passwords are hard for elderly users. Softened by staying signed in, the fingerprint app lock, (next) biometric login, and family members helping with setup.</td></tr>
+<tr><th>In production</th><td>Phone OTP as the primary method; keep biometric login.</td></tr>
+</table>
+<div class="callout say"><span class="label">If asked</span>"Email/password works on the free tier and inside the WebView. The patient stays signed in and unlocks with a fingerprint. Phone OTP is our production choice."</div>
+</div>
+
+<div class="adr">
+<h2><span class="pill">D23</span>Only medication data and the goal text go to the LLM<span class="pill st">Prototype</span></h2>
+<table class="adrt">
+<tr><th>Context</th><td>Health data is sensitive. India's DPDP Act (Digital Personal Data Protection Act, 2023) emphasises consent, purpose limitation and data minimisation. The LLM provider is a third party.</td></tr>
+<tr><th>Decision</th><td>Send Groq only: the goal text, the resolved medication data (from tool results), and meal times (for scheduling). <b>Never</b> name, email, age, uid or caregiver details. Store the model name on each proposal for traceability.</td></tr>
+<tr><th>Why</th><td>The agent doesn't need identity to build a schedule. What isn't sent can't leak.</td></tr>
+<tr><th>Rejected</th><td>Sending the full profile "for better personalisation".</td></tr>
+<tr><th>Trade-offs</th><td>The goal text is free text and could contain something personal the user chose to say. In production we would add PII scrubbing before the call.</td></tr>
+<tr><th>In production</th><td>PII redaction; a provider data-processing agreement; retention limits on proposals.</td></tr>
+</table>
+<div class="callout say"><span class="label">If asked</span>"The AI never learns who the user is. It sees the request and the medicine list, nothing else."</div>
+</div>
+
+<!-- ============ 10 FURTHER ============ -->
+<h1 id="s10">11. Further design decisions hidden in the plan</h1>
+<p>Beyond the numbered decisions, the plan fixes dozens of smaller values and behaviours. Each is a deliberate choice that a sharp judge might poke at. Rows that are not in the 10 PM prototype are tagged <span class="pill warn">Next step</span>.</p>
+
+<h2>11.1 Identity, idempotency and data shape</h2>
+<table class="compact fixed">
+<thead><tr><th style="width:32mm">Decision</th><th style="width:46mm">Value</th><th>Why</th><th style="width:38mm">Trade-off</th></tr></thead>
+<tbody>
+<tr><td>Dose event ID</td><td><code>${medId}_${yyyyMMdd}_${HHmm}</code> (IST)</td><td>Idempotent, readable, queryable (see D13)</td><td>Edit must delete and regenerate future doses</td></tr>
+<tr><td>Notification ID</td><td><code>notificationId(doseId)</code>: djb2 hash <code>&amp; 0x7fffffff</code></td><td>Android needs 32-bit int IDs; a positive 31-bit hash of the dose ID is stable, so the app can cancel a reminder without storing a mapping</td><td>Hash collisions are possible but very unlikely at ≤400 scheduled items</td></tr>
+<tr><td>Follow-up / snooze IDs <span class="pill warn">Next step</span></td><td><code>doseId + ':f'</code>; snooze <code>doseId + ':s' + Date.now()</code></td><td>Distinct, derivable IDs per notification kind</td><td>—</td></tr>
+<tr><td>Alert IDs</td><td><code>missed_&lt;doseId&gt;</code>, <code>refill_&lt;medId&gt;_&lt;date&gt;</code>, <code>interaction_&lt;pair&gt;</code></td><td>Deterministic ID + Firestore <code>.create()</code> (fails if it exists) = idempotency key. Re-running the job never double-pushes; at most one refill alert per med per day</td><td>—</td></tr>
+<tr><td>Per-user subcollections</td><td><code>users/{uid}/medications|doseEvents|alerts</code></td><td>Keeps each user's data together; simple rules ("owner or linked caregiver"); no hotspots; cheap queries</td><td>Cross-user server queries need collection-group indexes</td></tr>
+<tr><td>Denormalized <code>brandName</code> on dose events</td><td>Copied from the medication</td><td>Today screen and push text need no join</td><td>Must be updated if a brand name is edited (edit regenerates future doses anyway)</td></tr>
+<tr><td>Soft delete of medicines</td><td><code>active: false</code> + delete future pending doses</td><td>History and adherence stay intact; caregiver can still see past doses</td><td>Inactive records accumulate (negligible)</td></tr>
+<tr><td>Proposals stored server-side</td><td><code>agentProposals/{id}</code>, client cannot write</td><td>Audit trail (goal, proposal, model, status, timestamps); approval acts on what the server saved, not on what the client sends back</td><td>Extra write per AI request</td></tr>
+<tr><td>Timestamps</td><td>Stored UTC; displayed and generated in the user's <code>timezone</code> (default <code>Asia/Kolkata</code>) with date-fns-tz</td><td>Correct instants for alarms; local-time labels for humans</td><td>—</td></tr>
+</tbody></table>
+
+<h2>11.2 Scheduling and reminders</h2>
+<table class="compact fixed">
+<thead><tr><th style="width:32mm">Decision</th><th style="width:46mm">Value</th><th>Why</th><th style="width:38mm">Trade-off</th></tr></thead>
+<tbody>
+<tr><td>Meal-anchored schedule</td><td>Once → breakfast (or dinner if night preferred); twice → breakfast, dinner; thrice → breakfast, lunch, dinner; bedtime → bed; custom → as given</td><td>Elderly routines revolve around meals; labels like "after food" match how doctors prescribe in India</td><td>Fixed set of frequencies; "custom" covers the rest</td></tr>
+<tr><td>Meal offsets</td><td>Before food −30 min, after food +15 min, any 0</td><td>Common label guidance; editable constants</td><td>Not drug-specific; user can edit times</td></tr>
+<tr><td>Default meal times</td><td>Wake 07:00, breakfast 08:00, lunch 13:00, dinner 20:00, bed 22:00</td><td>Typical Indian day; editable in Profile (and in onboarding, a next step)</td><td>—</td></tr>
+<tr><td>Rolling window</td><td>7 days of dose events, generated at save / approve; <span class="pill warn">Next step</span> topped up on every launch (merge only missing IDs)</td><td>Enough for a week offline; small number of documents; deterministic IDs make top-up safe</td><td>If the app isn't opened for over a week, the window runs out (the next launch refills it)</td></tr>
+<tr><td>Notification cap</td><td>400 scheduled, sorted by time</td><td>Stays under Android's ~500-alarm-per-app limit with headroom for snoozes and refill notices</td><td>Very heavy schedules see fewer days ahead</td></tr>
+<tr><td>Two notifications per dose <span class="pill warn">Next step</span></td><td>Reminder at time; follow-up "Did you take X?" at +30 min</td><td>One gentle nudge before the caregiver is told; cancelled as soon as the dose is marked taken</td><td>Doubles notification count (hence the cap)</td></tr>
+<tr><td>Notification actions</td><td><b>Taken</b> (prototype); <b>Snooze 10 min</b> (next step)</td><td>Mark a dose without opening the app; one tap for elderly users</td><td>Taken is last on the slip list (the notification itself is never cut)</td></tr>
+<tr><td>Sync strategy</td><td>Diff against <code>getPending()</code>; cancel unwanted, add missing; debounce 2 s</td><td>Idempotent, fast, no flicker (vs. cancel-all)</td><td>Slightly more code</td></tr>
+<tr><td>One <code>markDose()</code> function</td><td>Batched: status + <code>takenAt</code> + source, and <code>increment(-dosePerIntake)</code> on stock</td><td>Same behaviour from tap, notification or voice; stock always consistent</td><td>—</td></tr>
+<tr><td>Undo window</td><td>5 minutes after "Taken"</td><td>Forgiving for mis-taps</td><td>—</td></tr>
+<tr><td>Skip needs a reason</td><td>Felt unwell / out of stock / other</td><td>Useful context for the caregiver</td><td>One more tap</td></tr>
+<tr><td>Refill detection on the client</td><td>After taken: if stock − dose ≤ threshold (default 5) → <code>refill_*</code> alert (shown on the caregiver dashboard). Full design adds a local notification, and the server relays a push and sets <code>pushed:true</code> (<span class="pill warn">Next step</span>)</td><td>The phone is the source of truth for stock (it decrements it, even offline); the server only relays</td><td>Caregiver push waits until the phone syncs</td></tr>
+<tr><td>Missed-dose check</td><td>Prototype: in-process every 60 s + manual trigger (D25). Full design: every 5 min via Cloud Scheduler. ≤300 docs per run; collection-group query</td><td>Backstop that works even if the phone is off; bounded cost per run</td><td>Needs a composite index; up to 1 min (prototype) or 5 min delay</td></tr>
+<tr><td>Late taken allowed</td><td>Rules allow <code>missed → taken</code></td><td>Offline writes can arrive late; dashboard shows "taken late"</td><td>—</td></tr>
+</tbody></table>
+
+<h2>11.3 Security, linking and access</h2>
+<table class="compact fixed">
+<thead><tr><th style="width:32mm">Decision</th><th style="width:46mm">Value</th><th>Why</th><th style="width:38mm">Trade-off</th></tr></thead>
+<tbody>
+<tr><td>Caregiver linking only via the server</td><td>Rules forbid users changing <code>role</code>, <code>caregiverIds</code>, <code>patientIds</code></td><td>Otherwise anyone could add themselves as a caregiver and read health data</td><td>Needs the API</td></tr>
+<tr><td>Invite code</td><td>6 digits from <code>crypto.randomInt</code>, valid 10 min with an on-screen countdown, deleted after use (QR: next step)</td><td>Easy for an elderly user to read out over the phone; short life limits guessing</td><td>Small code space, so…</td></tr>
+<tr><td>Link rate limit</td><td>5 attempts/min per uid</td><td>…brute-forcing a million codes in 10 minutes is impossible</td><td>—</td></tr>
+<tr><td>Linking in a transaction</td><td>Read invite, check expiry, update both users, delete invite</td><td>No half-linked state; code can't be reused</td><td>—</td></tr>
+<tr><td>Agent rate limit</td><td>10 requests/min per uid; global 120/min per IP</td><td>Protects the free LLM quota and the API</td><td>—</td></tr>
+<tr><td>Proposal approval window</td><td>Must be <code>pending</code>, owned by the caller, &lt; 30 min old</td><td>Stale proposals may no longer match the user's meds; prevents replay</td><td>User must re-ask after 30 min</td></tr>
+<tr><td>Body limit</td><td>32 kb JSON</td><td>Our largest body is a 500-character goal; blocks oversized payloads</td><td>—</td></tr>
+<tr><td>Jobs endpoint</td><td><code>/jobs/check-missed</code> outside <code>/api</code>; header secret compared with <code>timingSafeEqual</code></td><td>Not callable with a user token; constant-time compare avoids timing leaks</td><td>Shared secret must be rotated manually</td></tr>
+<tr><td>Auto-lock</td><td>After 2 minutes in background (sprint M6); PLAN §8.3 says 5 minutes</td><td>Short enough to protect, long enough not to annoy when switching apps; shorter is also easier to show in a demo</td><td>Confirm the final constant and align PLAN.md</td></tr>
+<tr><td>Profile cache in auth middleware</td><td>60 s per uid in memory</td><td>Saves a Firestore read per request</td><td>Role change takes up to 60 s to apply</td></tr>
+<tr><td>No PHI in logs</td><td>Only reqId, uid, route, status, latency</td><td>Logs are often less protected than databases</td><td>Harder debugging; <code>LOG_AGENT_DEBUG=true</code> locally only</td></tr>
+</tbody></table>
+
+<h2>11.4 AI agent limits</h2>
+<table class="compact fixed">
+<thead><tr><th style="width:34mm">Decision</th><th style="width:62mm">Value</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>Bounded scope</td><td>Two jobs: build a schedule (with reminders, precautions, interaction flags); answer questions about the user's own medicines and today's doses</td><td>Matches the brief's "1–2 tasks"; smaller scope = safer, testable</td></tr>
+<tr><td>No write tools</td><td>Agent tools are read-only; writes happen only in approve</td><td>Prompt injection can't change data</td></tr>
+<tr><td>Six tools</td><td><code>search_drug</code>, <code>get_current_medications</code>, <code>get_today_doses</code>, <code>check_interactions</code>, <code>build_schedule</code>, <code>submit_proposal</code></td><td>Every fact the agent uses comes from deterministic code</td></tr>
+<tr><td>Step and time limits</td><td>Max 6 steps, 25 s total, one fallback-model retry</td><td>Bounded cost and latency; no runaway loops in a live demo</td></tr>
+<tr><td>Temperature</td><td>0.2</td><td>Consistent, low-creativity output</td></tr>
+<tr><td>Guards override the model</td><td>Re-resolve meds, recompute times, append missing interactions with DDInter severity, force the "confirm with your doctor or pharmacist" suffix, filter dose-change phrases</td><td>Safety doesn't depend on the model behaving</td></tr>
+<tr><td>Emergency short-circuit</td><td>Patterns (EN + HI) like "overdose", "chest pain", "बेहोश" return a fixed "Call 108" response, no LLM call</td><td>Fastest, most reliable answer when it matters most</td></tr>
+<tr><td>Interaction severity threshold</td><td>≥ moderate shows a warning sheet and writes an alert</td><td>Avoid alarm fatigue from minor pairs; never blocks saving</td></tr>
+</tbody></table>
+
+<h2>11.5 Frontend and backend details</h2>
+<table class="compact fixed">
+<thead><tr><th style="width:34mm">Decision</th><th style="width:62mm">Value</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>Role defaults at signup</td><td>Patient on native, caregiver on web (changeable)</td><td>Matches who usually uses each platform; one less choice for an elderly user</td></tr>
+<tr><td>Time format</td><td>12-hour with AM/PM plus "Morning/Afternoon/Evening/Night"</td><td>Common in India; word labels help users who struggle with clock numbers</td></tr>
+<tr><td>Sizes</td><td>Base font 18 px (22 px large text), touch targets ≥ 48 px, primary buttons 56 px</td><td>Elderly-first; above common accessibility minimums</td></tr>
+<tr><td>Severity display</td><td>Icon + word + colour</td><td>Colour is never the only signal (colour-blind users)</td></tr>
+<tr><td>Editable voice transcript</td><td>Speech lands in the text box; user corrects before sending</td><td>Trust and control; covers misrecognition</td></tr>
+<tr><td>In-house Toaster</td><td>Small Zustand-driven component</td><td>Avoids a dependency for something tiny</td></tr>
+<tr><td>Charts</td><td>Recharts, 7-day taken/missed/skipped bars in the caregiver's patient detail (first item on the slip list)</td><td>React-native API, quick to build, themeable</td></tr>
+<tr><td>Drug search</td><td>Server Fuse.js, threshold 0.35; 250 ms debounce; offline fallback over a bundled seed list (~40 brands in the prototype)</td><td>Tolerates typos and voice errors ("glyco met"); still works offline</td></tr>
+<tr><td><code>resolve()</code> confidence</td><td>Exact brand → generic → Fuse best match ≥ 0.6 → else null</td><td>Prefer "couldn't identify" over a wrong guess</td></tr>
+<tr><td>API client</td><td>20 s default timeout, ID token on every call, errors mapped to friendly messages (i18n keys later). The agent call needs a longer timeout (it may run 25 s; follow-up in CLAUDE.md §8)</td><td>No hanging spinners; no raw errors shown to elderly users</td></tr>
+<tr><td>Agent failure fallback</td><td>"Add manually instead" button</td><td>Never a dead end</td></tr>
+<tr><td>Middleware order</td><td>pino-http → helmet → CORS → JSON 32 kb → rate limit → routes → 404 → error handler</td><td>Log everything; reject cheap things (bad origin, big body, flooding) before expensive ones (auth, Firestore, LLM)</td></tr>
+<tr><td>Env validation</td><td>zod parses <code>process.env</code> at boot; fail fast</td><td>A missing secret is found at deploy, not mid-demo</td></tr>
+<tr><td>Error responses</td><td><code>{ error: CODE, message }</code>; unknown errors → generic 500</td><td>No stack traces or internals leak to clients</td></tr>
+<tr><td>Region <span class="pill warn">Next step</span></td><td>asia-south1 (Mumbai) once on Cloud Run; prototype runs on a laptop</td><td>Latency for Indian users</td></tr>
+<tr><td>Testing</td><td>Prototype: built-in <code>node --test</code> for <code>shared/</code> and the agent guards; smoke checks elsewhere. Next: supertest route tests, rules tests on the emulator, agent eval</td><td>Zero extra test framework setup; tests where logic is pure or safety-critical</td></tr>
+</tbody></table>
+
+<!-- ============ 11 SCOPE ============ -->
+<h1 id="s11">12. Scope decisions: what we deliberately left out</h1>
+<p>Saying "no" clearly is part of the design. Each exclusion protects either the deadline or the user's safety. This table is about <b>product</b> scope; the features cut from the 10 PM prototype are listed in section 2.</p>
+<table>
+<thead><tr><th style="width:42mm">Out of scope</th><th>Why</th><th style="width:48mm">Path to add it later</th></tr></thead>
+<tbody>
+<tr><td><b>Clinical dosing advice</b></td><td><b>Out by design, not just for time.</b> An app must not tell an elderly patient to change, skip, double or stop a medicine. The agent's prompt forbids it, and a server-side filter replaces such sentences with "For any change to your medicines, please talk to your doctor."</td><td>Never, without regulatory approval and clinical oversight.</td></tr>
+<tr><td>iOS build</td><td>Push needs a paid Apple account; build needs a Mac.</td><td>All plugins support iOS (D21).</td></tr>
+<tr><td>Prescription OCR</td><td>Accuracy on Indian handwritten prescriptions is hard and unsafe to rush.</td><td>Stretch: photo → OCR → agent proposal → approve.</td></tr>
+<tr><td>Real pharmacy ordering</td><td>Needs partners, payments and regulatory checks.</td><td>Refill alerts already create the hook.</td></tr>
+<tr><td>ABHA / ABDM integration</td><td>India's health ID and records ecosystem requires registration and compliance work.</td><td>Import prescriptions/records via ABDM later.</td></tr>
+<tr><td>Payments</td><td>No business need for the demo.</td><td>—</td></tr>
+<tr><td>Web push for the dashboard</td><td>Time; the dashboard is live anyway, and the tab title shows the unread count.</td><td>Stretch.</td></tr>
+<tr><td>Firebase App Check</td><td>Time.</td><td>Stretch.</td></tr>
+<tr><td>Text-to-speech reminders, voice "I took my Telma", AI weekly summary, assistant history screen</td><td>Time.</td><td>Stretch goals listed in PLAN §20.</td></tr>
+</tbody></table>
+
+<!-- ============ 12 CLOCK ============ -->
+<h1 id="s12">13. Deciding under the clock: re-plan, sprints, slip rule</h1>
+
+<h2>13.1 The re-plan: from 24 hours to 10 PM</h2>
+<p>At 13:45 IST the deadline moved to 10:00 PM, about 8 hours away. We re-planned instead of hoping to cut at the end (decision D24). Three rules guided it:</p>
+<ol>
+<li><b>Finish the demo flows end to end</b> before anything else: native unlock and theme, the AI schedule with approval, an offline reminder marked Taken, and a missed dose on the caregiver dashboard.</li>
+<li><b>Never cut safety</b>: all AI guards, the emergency short-circuit, approval before writes, Firestore rules and server validation stay.</li>
+<li><b>Cut what can be added later without redesign</b>: cloud infrastructure, FCM, translations, onboarding, extra notification types, most tests.</li>
+</ol>
+
+<h2>13.2 Sprints and gates (IST, 28 Nov 2026)</h2>
+<p>One sprint per AI-assisted coding session. Each has a quick smoke-check gate; [HUMAN] marks something only a person can provide.</p>
+<table class="compact">
+<thead><tr><th style="width:12mm">Sprint</th><th style="width:20mm">Time</th><th>Work</th><th style="width:44mm">Gate / human dependency</th></tr></thead>
+<tbody>
+<tr><td>M1</td><td>1:50–2:40</td><td>Monorepo <code>MediSaathi/</code>; <code>shared/</code> (constants, IDs, schedule, dose events, schemas) + tests; server skeleton; client scaffold with Tailwind theme tokens</td><td><code>npm test -w shared</code> green; <code>/health</code> OK; client builds. [HUMAN] installs JDK 21, Android SDK, cloudflared in parallel</td></tr>
+<tr><td>M2</td><td>2:40–3:45</td><td>Firebase client (persistent cache), login/signup, guards, role redirect, UI kit, layouts, Profile; server <code>requireAuth</code></td><td>Both roles sign up on web; session survives refresh; dark + large text. [HUMAN] Firebase config + service account</td></tr>
+<tr><td>M3</td><td>3:45–5:00</td><td>Seed drug data; drug search + interactions API; MedForm + autocomplete; 7-day dose events; MedList; Today with Taken/Skip/Undo; refill alert</td><td>Add Telma + Ecosprin → doses on Today → Taken works offline; warning sheet for a known pair</td></tr>
+<tr><td>M4</td><td>5:00–5:30</td><td>Pick Capacitor 8 or 7 from plugin peer deps; <code>cap add android</code>; manifest; plugins; debug APK; API URL = tunnel</td><td>[HUMAN] app opens on the phone and login works</td></tr>
+<tr><td>M5</td><td>5:30–7:00</td><td>Agent: Groq client, tools, prompt, emergency, guards (+ tests), loop, propose / approve / reject; Assistant screen, voice, ProposalCard, WhySheet, emergency card</td><td>Guard tests green; real goal → proposal with warning → approve → Today updates; "chest pain" → emergency card. [HUMAN] Groq key</td></tr>
+<tr><td>M6</td><td>7:00–7:45</td><td>Local notifications (permission, exact alarm, channel, Taken action, <code>syncReminders</code>); biometric app lock and <code>requireUnlock</code>; rebuild APK</td><td>[HUMAN] reminder fires with app killed in airplane mode; Taken from the notification updates Today; unlock on resume</td></tr>
+<tr><td>M7</td><td>7:45–8:45</td><td>Invite + link; caregiver dashboard; patient detail; missed-dose <code>setInterval</code> + <code>/jobs/check-missed</code>; <code>firestore.rules</code></td><td>Link in two browsers; patient Taken updates caregiver live; past-grace dose shows red. [HUMAN] paste rules in console</td></tr>
+<tr><td>M8</td><td>8:45–9:20</td><td>Demo seed script (Ramesh 72 + Priya, 3 meds, one due in 2 min, one missed, one low stock); README; final APK against the tunnel</td><td>Both accounts show the expected state; full demo run once. <b>Code freeze 9:20</b></td></tr>
+<tr><td>—</td><td>9:20–10:00</td><td>Two rehearsals and a backup screen recording</td><td>Whole team</td></tr>
+</tbody></table>
+
+<h2>13.3 The slip rule, and the reasoning behind its order</h2>
+<p>If a sprint overruns by more than 20 minutes, the lead is asked, then features are cut in this order. The rule: <b>cut what loses the least of the demo and the brief first; never cut the AI flow, a safety guard, offline Today, the reminder notification itself, the live dashboard or the missed-dose alert.</b></p>
+<table>
+<thead><tr><th style="width:8mm">#</th><th style="width:52mm">Cut</th><th>Why it's safe to cut at that point</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>7-day adherence bars</td><td>Presentation polish; the dashboard already shows today's doses and alerts live.</td></tr>
+<tr><td>2</td><td>Biometric on approve (keep app lock)</td><td>Biometrics are still shown by the app lock; approval still needs an explicit tap.</td></tr>
+<tr><td>3</td><td>Undo</td><td>A convenience for mis-taps; Taken and Skip still work.</td></tr>
+<tr><td>4</td><td>Native speech plugin (keep keyboard mic)</td><td>"Voice inputs via mobile" is still met through the Gboard keyboard mic into the same editable text box.</td></tr>
+<tr><td>5</td><td>Refill alert</td><td>Weakens "refill reminders", so it goes late; the rest of the tracking flow is untouched.</td></tr>
+<tr><td>6</td><td>Notification Taken action (keep the notification)</td><td>The reminder still fires offline; the user marks the dose in the app.</td></tr>
+</tbody></table>
+
+<h2>13.4 Team shape drives task shape</h2>
+<p>Seven members, one coding seat (the lead developer with an AI coding assistant). All non-coding work goes to parallel owners with file-based hand-offs: Device/QA, Data A (brands), Data B (interactions), Cloud/DevOps (Firebase, Groq key, tunnel), UX + safety tester, Presenter + timekeeper. Each sprint is one session with explicit "Verify" steps and [HUMAN] markers where a person must act (keys, accounts, physical phone). Only the lead merges to <code>main</code>.</p>
+
+<h2>13.5 What happened to the 24-hour plan</h2>
+<p>The original plan (T00–T47, gates at hours 2, 6, 10, 15, 18, 21, a four-plugin spike in hours 0–2 and a code freeze at hour 23) is now the <b>post-hackathon backlog</b>. Two ideas carried over: decide the risky plugin question early (now by reading peer dependencies in M4 rather than a spike screen), and gate each block with a working end-to-end check.</p>
+
+<h2>13.6 Risks and mitigations (prototype)</h2>
+<table class="compact">
+<thead><tr><th>Risk</th><th style="width:18mm">Likelihood</th><th>Mitigation</th></tr></thead>
+<tbody>
+<tr><td>Laptop sleeps, loses power or Wi-Fi during the demo (API and dashboard are on it)</td><td>Medium</td><td>Power cable, sleep disabled, <code>/health</code> through the tunnel before judging; phone-side reminders and offline Today keep working; backup recording</td></tr>
+<tr><td>Tunnel URL changes (cloudflared restarted) and no longer matches the APK</td><td>Medium</td><td>Start the tunnel once, build the final APK against it in M8 and leave it running; if it changes, rebuild the APK (minutes); a named tunnel with a fixed hostname avoids this (verify)</td></tr>
+<tr><td>Venue Wi-Fi blocks or throttles the tunnel</td><td>Low–Med</td><td>Test at the venue early; a phone hotspot for the laptop as backup (suggested)</td></tr>
+<tr><td>No FCM: a caregiver who isn't looking misses the alert</td><td>Certain (by design)</td><td>Keep the dashboard open on the demo laptop; say clearly that push is the first next step</td></tr>
+<tr><td>Plugin peer deps don't support Capacitor 8</td><td>Medium</td><td>M4 picks Capacitor 7 for the whole project</td></tr>
+<tr><td>Exact alarms delayed (Doze, OEM battery savers)</td><td>Medium</td><td><code>allowWhileIdle</code>; exact-alarm permission; battery optimisation turned off on the demo phone; tested in M6</td></tr>
+<tr><td>Groq rate limit or outage during the demo</td><td>Low–Med</td><td>Fallback model; backup recording</td></tr>
+<tr><td>Groq returns malformed tool arguments</td><td>Medium</td><td>JSON repair round; deterministic re-grounding; "Add manually" fallback</td></tr>
+<tr><td>Brand not in the seed list during the demo</td><td>Medium</td><td>Use seeded brands in the script; graceful "couldn't identify" message</td></tr>
+<tr><td>Collection-group index for the missed-dose query missing</td><td>Medium</td><td>Create it early in M7 (Firestore's error message links to the console to create it)</td></tr>
+<tr><td>Human dependencies late (Firebase config, Groq key, toolchain)</td><td>Medium</td><td>Requested at the start of each sprint; toolchain installed in parallel during M1</td></tr>
+<tr><td>Time overrun</td><td>High</td><td>Time-boxed sprints; slip rule; code freeze 9:20 PM</td></tr>
+<tr><td>Wrong default meal relation in data</td><td>Medium</td><td>Always user-editable; precautions phrased "usually taken…, confirm with your doctor"</td></tr>
+</tbody></table>
+
+<!-- ============ 13 PENDING ============ -->
+<h1 id="s13">14. Pending decisions</h1>
+<table>
+<thead><tr><th style="width:38mm">Decision</th><th>Options</th><th>Decided by / when</th><th style="width:40mm">Default if undecided</th></tr></thead>
+<tbody>
+<tr><td>Capacitor version</td><td>8 (planned) or 7</td><td>Sprint M4, from the plugins' peer dependencies on npm</td><td>8, unless a plugin requires 7</td></tr>
+<tr><td>API URL</td><td>cloudflared quick tunnel (or a named tunnel)</td><td>Sprint M4; final value baked into the APK in M8</td><td>Quick tunnel kept running until the demo</td></tr>
+<tr><td>Firebase project ID</td><td>—</td><td>Sprint M2, with the web config and service account</td><td>—</td></tr>
+<tr><td>Brand / synonym / DDInter data</td><td>Seed vs. team-curated</td><td>Data team, before or during M3</td><td>~40 seed brands marked SEED</td></tr>
+<tr><td>App-lock delay</td><td>2 min (sprint M6) or 5 min (PLAN §8.3)</td><td>M6 implementation; then align PLAN.md</td><td>2 min</td></tr>
+<tr><td><code>appId</code></td><td><code>com.teamname.medisaathi</code> placeholder in PLAN §8.1</td><td>M4, when the Android project is generated (verify the final value)</td><td>Something like <code>com.medisaathi.app</code></td></tr>
+<tr><td>Order of next steps after the hackathon</td><td>Push, biometric login, cloud hosting, Hindi, onboarding</td><td>Team, after the demo</td><td>FCM push and biometric login first (they close the brief gap)</td></tr>
+</tbody></table>
+<div class="callout info"><span class="label">Process rule</span>If any decision changes during the build, PLAN.md is updated in the same session and the deviation is logged in the CLAUDE.md progress log. The plan stays the single source of truth; PLAN.md §0 wins where it conflicts with older sections.</div>
+
+<!-- ============ 14 REQUIREMENTS ============ -->
+<h1 id="s14" class="nobreak" style="margin-top:9mm">15. Decisions vs. challenge requirements</h1>
+<p>Judges score against the brief. This table shows which decisions deliver each requirement and where the 10 PM prototype stands, so anyone can answer "how did you cover X?".</p>
+<table class="compact">
+<thead><tr><th style="width:46mm">Challenge requirement</th><th>How we deliver it</th><th style="width:22mm">Decisions</th><th style="width:26mm">10 PM status</th></tr></thead>
+<tbody>
+<tr><td>Hybrid architecture: native shell + WebView</td><td>Capacitor Android shell hosting the React/Vite app; same app in the browser for the caregiver</td><td>D2, D3</td><td><span class="pill">Built</span></td></tr>
+<tr><td>Native: profile</td><td>Name, age, meal times, theme, large text, logout</td><td>D3, D16</td><td><span class="pill">Built</span></td></tr>
+<tr><td>Native: theme light/dark</td><td>System / light / dark, saved on device; large-text mode; status bar follows theme</td><td>D16</td><td><span class="pill">Built</span></td></tr>
+<tr><td>Native: biometric login</td><td>Fingerprint app lock on open/resume; credential-based biometric login designed</td><td>D17, D18</td><td><span class="pill warn">Partly (gap)</span></td></tr>
+<tr><td>Biometric caregiver lock</td><td>Biometric or device PIN before delete and approve</td><td>D17</td><td><span class="pill">Built</span></td></tr>
+<tr><td>Native: offline cache</td><td>Firestore offline persistence + on-device reminders</td><td>D4, D11, D13</td><td><span class="pill">Built</span></td></tr>
+<tr><td>Native: push notifications</td><td>Local notifications with Taken action (offline, app killed); FCM to caregivers designed</td><td>D5, D11</td><td><span class="pill warn">Partly (gap)</span></td></tr>
+<tr><td>Web layer: workflows, forms, search/filter, dashboards</td><td>Medicine form with validation, drug autocomplete search, live caregiver dashboard, patient detail, 7-day bars</td><td>D3, D10, D16</td><td><span class="pill">Built</span></td></tr>
+<tr><td>Agentic AI, bounded: goal + context → 1–2 tasks using app tools</td><td>Groq tool-calling agent with 6 fixed tools; schedule + reminders, interaction check / answers</td><td>D7, D8, D9, D14</td><td><span class="pill">Built</span></td></tr>
+<tr><td>Trust &amp; control: shows "why", user approves</td><td>"Why?" per item, source per warning, server writes nothing until Approve</td><td>D8, D17</td><td><span class="pill">Built</span></td></tr>
+<tr><td>Track medicines, dose timing, missed-dose alerts, refill reminders</td><td>Medications, dose events, server missed-dose check (60 s), client refill alert</td><td>D11, D13, D20, D25</td><td><span class="pill">Built (no follow-up / push)</span></td></tr>
+<tr><td>Flag conflicts as "ask doctor/pharmacist"</td><td>DDInter lookup; fixed wording enforced by the server</td><td>D9, D10</td><td><span class="pill">Built</span></td></tr>
+<tr><td>Voice inputs via mobile</td><td>Native speech (en-IN) + Web Speech; keyboard mic fallback; editable transcript</td><td>D22</td><td><span class="pill">Built (English)</span></td></tr>
+<tr><td>Backend integration with required database</td><td>Node/Express API + Firestore</td><td>D4, D5, D6</td><td><span class="pill">Built (laptop host)</span></td></tr>
+<tr><td>Demo: 2–3 flows + 1 native + 1 AI end to end</td><td>Native unlock; AI schedule; offline reminder; caregiver missed alert</td><td>D24</td><td><span class="pill">Planned script</span></td></tr>
+<tr><td>Deliverables: architecture diagram; performance, scalability, security</td><td>Architecture and DB diagrams; talking points in the Architecture doc</td><td>D4, D5, D19</td><td><span class="pill">Docs</span></td></tr>
+<tr><td>Public GitHub repo, team-name folder</td><td>Everything under <code>MediSaathi/</code></td><td>—</td><td><span class="pill">Built</span></td></tr>
+<tr><td>Android or iOS mobile app</td><td>Android debug APK</td><td>D21</td><td><span class="pill">Built</span></td></tr>
+</tbody></table>
+<p class="small muted">"Built" means planned for the prototype per PLAN §0; confirm against the progress log before presenting. "Partly (gap)" rows are explained in section 2.</p>
+
+<!-- ============ 15 PRODUCTION ============ -->
+<h1 id="s15" class="nobreak" style="margin-top:9mm">16. Trade-offs we would revisit in production</h1>
+<p>Owning these openly is stronger than being caught by them. If a judge raises one, agree, explain why it was right for the hackathon, and say what we'd do next.</p>
+<table>
+<thead><tr><th style="width:48mm">Hackathon choice</th><th>Why it was right for the hackathon</th><th style="width:56mm">Production change</th></tr></thead>
+<tbody>
+<tr><td>Laptop + cloudflared tunnel hosting</td><td>Zero deploy time, no billing, HTTPS for the phone</td><td>Cloud Run (asia-south1, min instances 1), Secret Manager, Firebase Hosting</td></tr>
+<tr><td>In-process 60 s missed-dose check</td><td>No scheduler needed for a single long-running server</td><td>Cloud Scheduler every 5 min with OIDC-authenticated calls</td></tr>
+<tr><td>No FCM; caregiver watches the dashboard</td><td>Saves Firebase Messaging setup and a second demo phone</td><td>FCM push to caregivers for missed doses and refills</td></tr>
+<tr><td>App lock only (no biometric login)</td><td>Demonstrates biometrics with less code</td><td>Biometric login storing a token (not the password) in the Keystore, or passkeys</td></tr>
+<tr><td>English only</td><td>No time to translate and review</td><td>Hindi first, then more Indian languages with native-speaker review</td></tr>
+<tr><td>No onboarding / consent screen</td><td>Team sets up the demo phone</td><td>Onboarding with DPDP-style consent, permission explainers, meal times</td></tr>
+<tr><td>Rules pasted in the console; tests only for <code>shared/</code> and guards</td><td>Fast; tests where logic is pure or safety-critical</td><td>Rules deployed from the repo with emulator tests; route tests; agent eval script in CI</td></tr>
+<tr><td>Email/password sign-in</td><td>Works on free tier and in the WebView</td><td>Phone OTP on Blaze</td></tr>
+<tr><td>Spark plan quotas</td><td>Free; enough for demo traffic</td><td>Blaze plan; no code change</td></tr>
+<tr><td>Groq free tier</td><td>Free, fast</td><td>Paid tier with data-processing agreement; region review</td></tr>
+<tr><td>DDInter (non-commercial licence)</td><td>Free, large, citable</td><td>Licensed commercial interaction database</td></tr>
+<tr><td>~40 seed brands</td><td>Covers the demo script</td><td>~150 curated, then a licensed drug master with pharmacist-reviewed defaults</td></tr>
+<tr><td>One 30-min grace period for all medicines</td><td>Simple, single constant</td><td>Per-medicine / per-patient configuration</td></tr>
+<tr><td>Single shared job secret</td><td>Simple header auth</td><td>OIDC-authenticated scheduler calls; rotation</td></tr>
+<tr><td>No App Check</td><td>Time</td><td>Firebase App Check (Play Integrity) on Firestore and API</td></tr>
+<tr><td>Goal text sent as-is</td><td>Already excludes profile data</td><td>PII scrubbing before the LLM call; retention limits</td></tr>
+<tr><td>Android only, sideloaded debug APK</td><td>No paid accounts</td><td>Signed release on Play Store; iOS</td></tr>
+<tr><td>JavaScript without types</td><td>Speed</td><td>Gradual TypeScript via <code>checkJs</code></td></tr>
+</tbody></table>
+
+<!-- ============ 16 QA ============ -->
+<h1 id="s16">17. Likely judge questions and model answers</h1>
+
+<div class="qa"><div class="q">Why not React Native or Flutter?</div><div class="a"><p>The brief explicitly asked for a native shell with WebView screens; React Native renders native views and Flutter uses Dart, so neither matches. Capacitor gave us one React codebase that is both the Android app and the caregiver web dashboard, with maintained plugins for every native feature we needed. The trade-off is WebView rendering, which doesn't matter for a simple, large-button UI.</p></div></div>
+
+<div class="qa"><div class="q">Isn't a WebView app slow?</div><div class="a"><p>For heavy animation or games, yes. Our screens are lists, cards and forms, and modern Android WebViews handle those easily. The performance-critical parts aren't in the WebView at all: reminders are native alarms, and data reads come from Firestore's local cache, so the UI never waits on the network.</p></div></div>
+
+<div class="qa"><div class="q">Why Firestore and not a relational database?</div><div class="a"><p>Two must-haves, offline cache and a live caregiver dashboard, come built into Firestore: local persistence with queued writes, and realtime listeners. With Postgres we would have built offline sync ourselves. The cost is no joins, which we handle by denormalizing a few fields and using per-user subcollections.</p></div></div>
+
+<div class="qa"><div class="q">If the phone writes directly to the database, what stops someone tampering with other users' data?</div><div class="a"><p>Firestore security rules. A user can only read and write their own documents; a caregiver can read a patient's data only if their uid is in that patient's <code>caregiverIds</code>, and can only change the <code>acknowledged</code> fields of alerts. Users cannot edit their own role or caregiver lists, and they cannot write AI proposals or invites at all; those are server-only. In the prototype the rules are pasted into the Firebase console and checked by hand with two accounts; automated emulator tests are a next step.</p></div></div>
+
+<div class="qa"><div class="q">Then why do you need a server at all?</div><div class="a"><p>For the things a phone must never do: hold the AI key, link two separate accounts, host the drug and interaction index, and run the missed-dose check (every 60 seconds in the prototype) even when the patient's phone is off. Sending push notifications, which needs admin credentials, is the next job it takes on. Everything else bypasses the server, which keeps it small.</p></div></div>
+
+<div class="qa"><div class="q">What if the LLM hallucinates a drug, a time or an interaction?</div><div class="a"><p>It can't make them stick. Every medicine must resolve against our brand index or it's removed with a "couldn't identify" warning. Times are recomputed by our deterministic schedule builder. The server runs the interaction check itself, appends any interaction the model missed, and takes severity from DDInter, never from the model. And nothing is saved until the user reviews and approves.</p></div></div>
+
+<div class="qa"><div class="q">Could the AI tell someone to stop or double their medicine?</div><div class="a"><p>The prompt forbids it, and that's not the only line of defence: a server-side filter in English and Hindi catches dose-change language ("double", "stop taking", "reduce your dose") and replaces the sentence with "For any change to your medicines, please talk to your doctor". Emergency phrases like "overdose" or "chest pain" never reach the model; they return a fixed "Call 108" card.</p></div></div>
+
+<div class="qa"><div class="q">Why Groq and that model? What happens if Groq is down during the demo?</div><div class="a"><p>Groq has a free tier, very low latency and OpenAI-compatible tool calling; the Llama 3.x IDs were removed for free users in August 2026. If the main model returns a rate-limit or server error we retry once on the 20B model. For the demo we also have a recorded backup video. Because output comes through a schema-validated tool, the provider is swappable.</p></div></div>
+
+<div class="qa"><div class="q">Your design stores the password in the Keystore. Isn't that bad practice?</div><div class="a"><p>First, biometric login isn't in the 10 PM prototype; the prototype uses the fingerprint as an app lock. In the design it's a conscious trade-off. The Android Keystore is hardware-backed and the credentials are released only after a fingerprint check, so it's far better than storing it in app storage, and it was one plugin call. A production version would store a token rather than the password; we've noted that as a known change.</p></div></div>
+
+<div class="qa"><div class="q">Why local notifications instead of push for reminders?</div><div class="a"><p>A reminder must not depend on the internet. Local notifications are scheduled on the phone and fire in airplane mode with the app killed. Push depends on our server, Google's delivery and connectivity. Push is reserved for caregiver alerts, where the server is the one who knows something happened; in the prototype those alerts appear live on the dashboard, and FCM push is the next step.</p></div></div>
+
+<div class="qa"><div class="q">Why do you need the exact-alarm permission? Won't the Play Store reject it?</div><div class="a"><p>Without it, Android may delay reminders to save battery, especially in Doze mode. We use <code>SCHEDULE_EXACT_ALARM</code>, which Google allows for apps where timing matters and which the user grants in settings. We deliberately did not use <code>USE_EXACT_ALARM</code>, which Play restricts to alarm-clock and calendar apps. The prototype requests the permission directly; a friendly explainer screen before it is a next step.</p></div></div>
+
+<div class="qa"><div class="q">What happens if the user doesn't open the app for a week, or is offline for days?</div><div class="a"><p>Reminders for the next 7 days are already scheduled on the phone, and doses marked offline queue up and sync later. In the prototype the 7 days are generated when a medicine is saved or approved; the full design tops the window up on every launch. Past a week without the top-up, reminders run out; that's a known limit and the top-up job is a next step.</p></div></div>
+
+<div class="qa"><div class="q">Why 30 minutes before a dose counts as missed?</div><div class="a"><p>It balances safety against nagging: elderly users often take a dose a little late, and alerting the family the minute it's due would cause alarm fatigue. In the prototype the alert reaches the caregiver dashboard within about 31 minutes (the server checks every 60 seconds); the full design adds a follow-up nudge to the patient at +30 minutes and a push to the caregiver. It's a single constant, and in production we'd make it configurable per medicine.</p></div></div>
+
+<div class="qa"><div class="q">Why deterministic IDs instead of random ones?</div><div class="a"><p>Phones go offline and retry, the missed-dose check runs every minute, and the full design regenerates doses on edit and on launch. With deterministic IDs every one of those writes is idempotent: repeating it can't create duplicates. The missed-dose alert ID is also deterministic, so a job that runs twice still pushes once.</p></div></div>
+
+<div class="qa"><div class="q">Why JavaScript and not TypeScript?</div><div class="a"><p>It was a team requirement and saved setup time across three packages. Our biggest data risks, user input and AI output, need runtime validation anyway, which zod provides at every boundary. We use JSDoc for editor hints and can move to TypeScript gradually.</p></div></div>
+
+<div class="qa"><div class="q">Why only Android?</div><div class="a"><p>The brief allows Android or iOS, Android is what most elderly users in India own, and iOS push needs a paid Apple account. Every plugin we use supports iOS, so adding it is configuration and testing, not a rewrite.</p></div></div>
+
+<div class="qa"><div class="q">Email and password are hard for elderly users. Why that?</div><div class="a"><p>Phone OTP isn't available on Firebase's free plan, and Google sign-in inside a WebView needs extra native work. To soften it, the patient stays signed in and unlocks with a fingerprint, so the password is rarely needed; family can help with first setup, and biometric login is designed as a next step. Phone OTP is our production choice.</p></div></div>
+
+<div class="qa"><div class="q">Why DDInter? Can you use it commercially?</div><div class="a"><p>It's a published database with about 302K interaction pairs and severity levels, free for non-commercial use, and the NIH RxNav interaction API we might have used was shut down in 2024. We show the source on every warning and attribute it in the About screen. For a commercial product we'd license a commercial database behind the same lookup interface.</p></div></div>
+
+<div class="qa"><div class="q">Doesn't requiring approval slow users down? Why not let the AI just do it?</div><div class="a"><p>For medicines, a wrong silent change is far worse than one extra tap. The brief also requires "user approves before any action". The proposal shows everything, with a "Why?" on each item and the source on each warning, and approval takes one tap plus a fingerprint.</p></div></div>
+
+<div class="qa"><div class="q">Your AI only does two things. Isn't that too limited?</div><div class="a"><p>The brief asks for a bounded agent completing 1–2 tasks, and in a medical context a narrow scope is a safety feature. The two tasks, building a schedule with interaction checks and answering questions about your own medicines, cover the most valuable use. Anything else gets a polite redirect.</p></div></div>
+
+<div class="qa"><div class="q">What if the user's medicine isn't in your brand list?</div><div class="a"><p>The agent says it couldn't identify that medicine and asks the user to check the name or add it manually; it never guesses. The manual form still works, with free text and our schedule builder. Coverage grows by adding rows to a CSV that the data team curates and validates.</p></div></div>
+
+<div class="qa"><div class="q">Why is caregiver linking done on the server and not just with Firestore rules?</div><div class="a"><p>Linking updates two different users' documents and depends on a secret code. If rules let a user add themselves to someone's <code>caregiverIds</code>, anyone could read anyone's health data. So the server checks a 6-digit, 10-minute code inside a transaction, updates both users, deletes the code, and limits attempts to 5 per minute.</p></div></div>
+
+<div class="qa"><div class="q">How does this scale beyond a hackathon?</div><div class="a"><p>The prototype runs its API on a laptop, which doesn't scale, and we say so. The design does: the server is stateless, so it moves to Cloud Run, which scales instances automatically; Firestore scales automatically and per-user subcollections avoid hotspots; the missed-dose job works in bounded batches and is idempotent, so it can run on a scheduler or in parallel. Reminders, the heaviest recurring work, run on each phone. Moving from free tiers to paid needs no code changes.</p></div></div>
+
+<div class="qa"><div class="q">How did you decide what to build first, and what to cut?</div><div class="a"><p>When the deadline moved to 10 PM we re-planned into eight time-boxed sprints, each with a quick end-to-end check. We protected the four demo flows, every AI safety guard and basic security, and cut infrastructure and polish. If a sprint overruns by 20 minutes, a fixed slip rule cuts the feature that loses the least first: adherence bars first, the notification's Taken button last, and never the AI flow, a guard or the reminder itself.</p></div></div>
+
+<div class="qa"><div class="q">Why soft-delete medicines instead of deleting them?</div><div class="a"><p>Deleting a medicine shouldn't erase the history of whether it was taken; the caregiver's adherence view depends on it. So delete marks it inactive and removes only future pending doses.</p></div></div>
+
+<div class="qa"><div class="q">Why only 7 days of doses and 400 notifications?</div><div class="a"><p>Android caps how many alarms one app can schedule at around 500, and in the full design each dose uses two notifications (reminder and follow-up). 400 keeps a safety margin; 7 days covers a long offline stretch while keeping document counts small. The window refills on every launch.</p></div></div>
+
+<div class="qa"><div class="q">What would you change first for production?</div><div class="a"><p>First, close the brief gap: FCM push to caregivers and biometric login (with a token, not a password). Then move the API to Cloud Run with Cloud Scheduler, add onboarding with consent, Hindi, and the full test suite. After that: phone OTP, a licensed interaction database, Firebase App Check, per-medicine grace periods, and PII scrubbing before the LLM call. None of these require changing the architecture.</p></div></div>
+
+<h2>New questions after the re-scope</h2>
+<div class="qa"><div class="q">The brief lists biometric login and push notifications as must-haves. Where are they?</div><div class="a"><p>Honestly, both are partly covered in the prototype. We demo the fingerprint as an app lock on open and resume and before delete and approve, and native notifications that fire on time offline with the app killed, with a Taken button. Credential-based biometric login and remote FCM push to the caregiver's phone are fully designed (D5, D11, D17) but were cut when our deadline moved to 10 PM, because they need extra Firebase Messaging setup, Keystore credential handling and a second phone. They are the first two things we add next.</p></div></div>
+
+<div class="qa"><div class="q">Why is your backend running on a laptop?</div><div class="a"><p>Because our build window shrank to about 8 hours, and setting up GCP billing, secrets, a container deploy and a scheduler was a risk we didn't need to take. A cloudflared tunnel gives the phone a real HTTPS URL to the laptop in seconds. The server is a stateless, container-ready Express app with validated config, so moving it to Cloud Run in Mumbai is a deploy, not a rewrite.</p></div></div>
+
+<div class="qa"><div class="q">What happens if the laptop or the tunnel goes down during the demo?</div><div class="a"><p>The patient side keeps working: reminders are on the phone, Today reads from the offline cache, and Taken taps queue and sync later. The AI assistant, drug search, linking and the missed-dose check pause until the server is back. We keep the laptop on power with sleep off, check /health through the tunnel just before judging, and have a backup recording.</p></div></div>
+
+<div class="qa"><div class="q">Is this production-ready?</div><div class="a"><p>No, and we don't claim it is. It is a working prototype of a production design: the safety layer, security rules, data model and offline behaviour are the real ones. What is missing for production is mainly infrastructure and polish: cloud hosting, push, biometric login, onboarding with consent, Hindi, a licensed drug database, App Check and a full test suite.</p></div></div>
+
+<div class="qa"><div class="q">What did you cut when the deadline moved, and how did you choose?</div><div class="a"><p>We kept what the demo and the brief score: the AI flow with approval, offline Today and reminders, the fingerprint lock, and the live caregiver dashboard with missed-dose alerts. We cut things that can be added later without redesign: cloud hosting, FCM, Hindi, onboarding, snooze and follow-up notifications, the invite QR and most tests. We never cut a safety guard.</p></div></div>
+
+<div class="qa"><div class="q">How would the full design scale, compared with this prototype?</div><div class="a"><p>The prototype has one server on one laptop, a single point of failure. The full design runs the same stateless server on Cloud Run, which adds instances under load, with Firestore scaling automatically and the scheduled job working in bounded, idempotent batches. Reminder scheduling, the most frequent work, stays on each phone, so server load grows slowly with users.</p></div></div>
+
+<div class="qa"><div class="q">Why check for missed doses every 60 seconds inside the server instead of using a proper scheduler?</div><div class="a"><p>With a single long-running server, a timer is the simplest correct scheduler, and 60 seconds gives fast feedback in a live demo. The check is idempotent: each missed dose creates its alert with a deterministic ID using create(), so running it more often never duplicates anything. In production the same endpoint is called by Cloud Scheduler every 5 minutes.</p></div></div>
+
+<div class="qa"><div class="q">Without push, how does the caregiver find out about a missed dose?</div><div class="a"><p>In the prototype, the alert appears live on the caregiver's web dashboard within about a minute of the 30-minute grace period ending, via a Firestore listener, with a red badge and an Acknowledge button. That works only if the dashboard is open, which is why FCM push to the caregiver's phone is our first next step.</p></div></div>
+
+<div class="qa"><div class="q">Your users speak Hindi. Why is the prototype English-only?</div><div class="a"><p>Translating and reviewing every screen properly didn't fit in 8 hours, and a half-translated UI is worse for an elderly user than a clear English one. The safety checks already understand Hindi emergency and dose-change phrases, and the Hindi UI with hi-IN voice is designed and on the next-step list.</p></div></div>
+
+<div class="qa"><div class="q">You cut most tests. How do you know it works?</div><div class="a"><p>We kept automated tests exactly where bugs would be dangerous or subtle: the shared schedule, dose-event and ID logic, and every AI safety guard. Everything else gets a smoke check at the end of each sprint on the real phone and in two browsers, and the full demo is run end to end before the 9:20 PM freeze. Route tests, rules emulator tests and the agent evaluation script are the next step.</p></div></div>
+
+<!-- ============ 17 NUMBERS ============ -->
+<h1 id="s17">18. Numbers and facts to remember</h1>
+<table class="compact">
+<thead><tr><th style="width:70mm">Item</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>Deadline / code freeze</td><td>10:00 PM / 9:20 PM, 28 Nov 2026 (re-planned at 13:45 IST; ~8 h build)</td></tr>
+<tr><td>Sprints</td><td>M1–M8 (T00–T47 is the post-hackathon backlog)</td></tr>
+<tr><td>Design decisions</td><td>25 (D1–D23 in PLAN §4; D24 re-scope and D25 in-process check from §0)</td></tr>
+<tr><td>Agent tools</td><td>6 (5 read-only + terminal <code>submit_proposal</code>)</td></tr>
+<tr><td>Agent limits</td><td>Max 6 steps, 25 s timeout, 1 fallback retry, 1 schema repair round, temperature 0.2, 1,500 tokens/call</td></tr>
+<tr><td>Models</td><td><code>openai/gpt-oss-120b</code> → fallback <code>openai/gpt-oss-20b</code> (Groq)</td></tr>
+<tr><td>Missed-dose grace</td><td>30 minutes</td></tr>
+<tr><td>Missed-dose check</td><td>Prototype: in-process every 60 s (<code>MISSED_CHECK_INTERVAL_SEC</code>) + manual <code>POST /jobs/check-missed</code>; design: every 5 min via Cloud Scheduler; ≤ 300 docs per run</td></tr>
+<tr><td>Dose window</td><td>7 days, generated at save / approve (launch top-up: next step)</td></tr>
+<tr><td>Scheduled notification cap</td><td>400 (Android limit ~500)</td></tr>
+<tr><td>Undo / follow-up / snooze</td><td>5 min (prototype) / +30 min and 10 min (next step)</td></tr>
+<tr><td>App auto-lock</td><td>After 2 min in background (sprint M6; PLAN §8.3 says 5 min)</td></tr>
+<tr><td>Invite code</td><td>6 digits, valid 10 min with countdown, link limited to 5/min per uid</td></tr>
+<tr><td>Rate limits</td><td>Agent 10/min per uid; global 120/min per IP</td></tr>
+<tr><td>Proposal approval window</td><td>30 min</td></tr>
+<tr><td>JSON body limit</td><td>32 kb</td></tr>
+<tr><td>Goal text length</td><td>3–500 characters</td></tr>
+<tr><td>Interaction check input</td><td>2–20 generics</td></tr>
+<tr><td>Meal offsets</td><td>Before food −30 min; after food +15 min</td></tr>
+<tr><td>Default meal times</td><td>07:00 wake, 08:00 breakfast, 13:00 lunch, 20:00 dinner, 22:00 bed</td></tr>
+<tr><td>Refill threshold default</td><td>5 units</td></tr>
+<tr><td>Fuse search threshold / resolve confidence</td><td>0.35 / ≥ 0.6</td></tr>
+<tr><td>Autocomplete debounce / reminder sync debounce</td><td>250 ms / 2 s</td></tr>
+<tr><td>API client timeout</td><td>20 s default (agent call needs longer than 25 s)</td></tr>
+<tr><td>Auth profile cache</td><td>60 s per uid</td></tr>
+<tr><td>Brands / DDInter pairs</td><td>~40 seed brands (target ~150) / ~302K pairs in full DDInter</td></tr>
+<tr><td>Firestore Spark quotas</td><td>50K reads/day, 20K writes/day; batch max 500 writes</td></tr>
+<tr><td>Font / touch targets</td><td>18 px base (22 px large text); ≥ 48 px targets; 56 px primary buttons</td></tr>
+<tr><td>Hosting</td><td>Prototype: lead's laptop + cloudflared tunnel; design: Cloud Run asia-south1 (Mumbai)</td></tr>
+<tr><td>Emergency number</td><td>108</td></tr>
+<tr><td>Languages</td><td>Prototype: English; design: English + Hindi (voice en-IN, hi-IN)</td></tr>
+<tr><td>Licence of interaction data</td><td>DDInter 2.0, CC BY-NC-SA 4.0</td></tr>
+</tbody></table>
+
+<!-- ============ 18 GLOSSARY ============ -->
+<h1 id="s18" class="nobreak" style="margin-top:9mm">19. Glossary</h1>
+<dl class="glossary">
+<dt>ADR (Architecture Decision Record)</dt><dd>A short record of one design decision: context, choice, reasons, alternatives. D1–D23 are our ADRs.</dd>
+<dt>Admin SDK</dt><dd>Firebase's server library. It has full access and bypasses security rules, so server code must do its own ownership checks.</dd>
+<dt>Agent / tool calling</dt><dd>An LLM that, instead of answering directly, asks our code to run named functions ("tools") and uses their results. Ours has six fixed tools.</dd>
+<dt>Blaze / Spark</dt><dd>Firebase's pay-as-you-go plan and free plan. We use Spark; it has no Cloud Functions or SMS OTP.</dd>
+<dt>Capacitor</dt><dd>A framework that packages a web app inside a native Android/iOS app (a WebView) and gives it access to native features through plugins.</dd>
+<dt>cloudflared / Cloudflare Tunnel</dt><dd>A small program that connects a local server (our laptop) to Cloudflare and gives it a public HTTPS URL. A "quick tunnel" gets a random <code>*.trycloudflare.com</code> address that changes on restart; a "named tunnel" can keep a fixed hostname.</dd>
+<dt>Cloud Run / Cloud Scheduler</dt><dd>Google Cloud services for running a container that scales automatically, and for calling a URL on a timetable (our 5-minute job).</dd>
+<dt>Cold start</dt><dd>Delay on the first request after a scaled-to-zero service has been idle.</dd>
+<dt>Collection group query</dt><dd>A Firestore query across all subcollections with the same name (e.g. every user's <code>doseEvents</code>). Needs an index.</dd>
+<dt>DDInter</dt><dd>A published drug–drug interaction database (version 2.0) with severity levels; CC BY-NC-SA 4.0.</dd>
+<dt>Denormalization</dt><dd>Copying a field (like <code>brandName</code>) into another document so reads don't need a join.</dd>
+<dt>Deterministic ID</dt><dd>An ID computed from the data (medicine + date + time) so the same thing always gets the same ID.</dd>
+<dt>Doze mode</dt><dd>Android's power-saving state for an idle phone, which defers ordinary alarms and network access.</dd>
+<dt>DPDP Act</dt><dd>India's Digital Personal Data Protection Act, 2023: consent, purpose limitation, data minimisation.</dd>
+<dt>Exact alarm</dt><dd>An Android alarm guaranteed to fire at the set time, even in Doze (with <code>allowWhileIdle</code>). Needs a special permission on Android 12+ and is denied by default on 14+.</dd>
+<dt>FCM</dt><dd>Firebase Cloud Messaging: Google's push notification service.</dd>
+<dt>Firestore security rules</dt><dd>Server-enforced conditions that decide which signed-in user may read or write each document.</dd>
+<dt>Fuse.js</dt><dd>A fuzzy-search library that tolerates typos; threshold controls how loose matches can be.</dd>
+<dt>Generic / INN</dt><dd>The active ingredient name (telmisartan), as opposed to the brand name (Telma).</dd>
+<dt>Grounding / re-grounding</dt><dd>Replacing or checking model output against trusted data sources before using it.</dd>
+<dt>Hallucination</dt><dd>When an LLM states something false with confidence.</dd>
+<dt>ID token</dt><dd>A signed token Firebase Auth gives a signed-in user; our API verifies it on every request.</dd>
+<dt>Idempotent</dt><dd>Doing it twice has the same effect as doing it once.</dd>
+<dt>Keystore</dt><dd>Android's hardware-backed secure storage for keys and secrets.</dd>
+<dt>Local notification</dt><dd>A notification scheduled and shown by the phone itself, without a server.</dd>
+<dt>LLM</dt><dd>Large language model, e.g. gpt-oss-120b.</dd>
+<dt>PHI</dt><dd>Protected health information: anything linking a person to their health data. Never logged.</dd>
+<dt>Proposal</dt><dd>The AI's suggested schedule/answer, saved as <code>pending</code> until the user approves or rejects.</dd>
+<dt>setInterval</dt><dd>A JavaScript timer that runs a function repeatedly; our server uses it to run the missed-dose check every 60 seconds.</dd>
+<dt>Slip rule</dt><dd>The fixed, pre-agreed order in which features are cut if a sprint overruns by more than 20 minutes.</dd>
+<dt>Soft delete</dt><dd>Marking a record inactive instead of removing it, to keep history.</dd>
+<dt>Spike</dt><dd>A short, throwaway experiment to prove a risky piece works before building on it (planned in the 24-hour plan; the re-plan uses a peer-dependency check instead).</dd>
+<dt>Sprint (M1–M8)</dt><dd>A time-boxed block of the 10 PM re-plan, sized for one AI-assisted coding session, ending with a quick verification.</dd>
+<dt>Trust proxy</dt><dd>An Express setting that tells the server to read the client's real IP from proxy headers; needed behind the tunnel so per-IP rate limits work.</dd>
+<dt>WebView</dt><dd>A browser component inside a native app that renders web content.</dd>
+<dt>Workspace / monorepo</dt><dd>One repository with several packages (client, server, shared) managed by npm workspaces.</dd>
+<dt>zod</dt><dd>A JavaScript library that validates data against a schema at runtime.</dd>
+<dt>Zustand</dt><dd>A tiny React state-management library; we use it only for UI and session state.</dd>
+</dl>
+
+<p class="small muted" style="margin-top:8mm">Disclaimer shown in the app: MediSaathi helps you remember your medicines. It does not give medical advice. Always confirm any medicine decision with your doctor or pharmacist. Interaction data © DDInter 2.0, CC BY-NC-SA 4.0.</p>
+
+</body>
+</html>

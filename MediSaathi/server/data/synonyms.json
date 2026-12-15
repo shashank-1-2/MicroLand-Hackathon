@@ -1,0 +1,27 @@
+{
+ "_meta": {
+  "source": "SEED",
+  "note": "Indian/common name -> DDInter name. Identity names are omitted."
+ },
+ "synonyms": {
+  "paracetamol": "acetaminophen",
+  "acetylsalicylic acid": "aspirin",
+  "levothyroxine sodium": "levothyroxine",
+  "thyroxine": "levothyroxine",
+  "metformin hydrochloride": "metformin",
+  "metoprolol succinate": "metoprolol",
+  "metoprolol tartrate": "metoprolol",
+  "atorvastatin calcium": "atorvastatin",
+  "rosuvastatin calcium": "rosuvastatin",
+  "clopidogrel bisulfate": "clopidogrel",
+  "pantoprazole sodium": "pantoprazole",
+  "rabeprazole sodium": "rabeprazole",
+  "amlodipine besylate": "amlodipine",
+  "losartan potassium": "losartan",
+  "frusemide": "furosemide",
+  "vitamin d3": "cholecalciferol",
+  "calcium": "calcium carbonate",
+  "warfarin sodium": "warfarin",
+  "glimepride": "glimepiride"
+ }
+}

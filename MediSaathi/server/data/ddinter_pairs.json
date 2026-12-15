@@ -1,0 +1,109 @@
+{
+ "_meta": {
+  "source": "SEED",
+  "note": "Placeholder subset in DDInter 2.0 format. Severities are NOT verified against DDInter; replace with build-ddinter.js output.",
+  "attribution": "DDInter 2.0 (CC BY-NC-SA 4.0) https://ddinter2.scbdd.com/"
+ },
+ "pairs": {
+  "aspirin|telmisartan": {
+   "level": "moderate",
+   "seed": true
+  },
+  "aspirin|clopidogrel": {
+   "level": "major",
+   "seed": true
+  },
+  "clopidogrel|omeprazole": {
+   "level": "major",
+   "seed": true
+  },
+  "amlodipine|simvastatin": {
+   "level": "moderate",
+   "seed": true
+  },
+  "aspirin|warfarin": {
+   "level": "major",
+   "seed": true
+  },
+  "spironolactone|telmisartan": {
+   "level": "major",
+   "seed": true
+  },
+  "losartan|spironolactone": {
+   "level": "major",
+   "seed": true
+  },
+  "aspirin|ibuprofen": {
+   "level": "moderate",
+   "seed": true
+  },
+  "ibuprofen|telmisartan": {
+   "level": "moderate",
+   "seed": true
+  },
+  "ibuprofen|losartan": {
+   "level": "moderate",
+   "seed": true
+  },
+  "ibuprofen|warfarin": {
+   "level": "major",
+   "seed": true
+  },
+  "clopidogrel|warfarin": {
+   "level": "major",
+   "seed": true
+  },
+  "aspirin|glimepiride": {
+   "level": "minor",
+   "seed": true
+  },
+  "calcium carbonate|levothyroxine": {
+   "level": "moderate",
+   "seed": true
+  },
+  "levothyroxine|pantoprazole": {
+   "level": "minor",
+   "seed": true
+  },
+  "levothyroxine|omeprazole": {
+   "level": "minor",
+   "seed": true
+  },
+  "furosemide|telmisartan": {
+   "level": "moderate",
+   "seed": true
+  },
+  "amlodipine|clopidogrel": {
+   "level": "minor",
+   "seed": true
+  },
+  "atorvastatin|clopidogrel": {
+   "level": "minor",
+   "seed": true
+  },
+  "furosemide|metformin": {
+   "level": "moderate",
+   "seed": true
+  },
+  "aspirin|furosemide": {
+   "level": "moderate",
+   "seed": true
+  },
+  "aspirin|spironolactone": {
+   "level": "moderate",
+   "seed": true
+  },
+  "glimepiride|metoprolol": {
+   "level": "moderate",
+   "seed": true
+  },
+  "clopidogrel|pantoprazole": {
+   "level": "minor",
+   "seed": true
+  },
+  "acetaminophen|warfarin": {
+   "level": "moderate",
+   "seed": true
+  }
+ }
+}

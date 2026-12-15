@@ -1,0 +1,10 @@
+{
+  "appId": "com.medisaathi.app",
+  "appName": "MediSaathi",
+  "webDir": "dist",
+  "android": { "allowMixedContent": false },
+  "plugins": {
+    "LocalNotifications": { "smallIcon": "ic_stat_pill", "iconColor": "#2A44B0" },
+    "PushNotifications": { "presentationOptions": ["alert", "sound"] }
+  }
+}

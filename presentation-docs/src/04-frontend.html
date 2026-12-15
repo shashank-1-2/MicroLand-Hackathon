@@ -1,0 +1,1171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MediSaathi Frontend</title>
+<link rel="stylesheet" href="style.css">
+<style>
+@page { @bottom-left { content: "MediSaathi · Frontend"; } }
+.wire { display: flex; gap: 5mm; justify-content: center; flex-wrap: wrap; margin: 3mm 0 4mm; break-inside: avoid; }
+.wire pre.diagram { margin: 0; font-size: 7.2pt; }
+.wire .cap { text-align: center; font-size: 8.4pt; color: var(--muted); margin-top: 1mm; }
+td.k { font-weight: 600; white-space: nowrap; }
+h1.nobreak { margin-top: 10mm; }
+h1 { break-after: avoid; page-break-after: avoid; }
+.flow code { word-break: break-all; font-size: 7.6pt; }
+.flow .step { overflow-wrap: anywhere; }
+h2 .pill, h3 .pill, td .pill { vertical-align: middle; margin-left: 1mm; }
+dt { break-after: avoid; }
+</style>
+</head>
+<body>
+
+<!-- ======================= COVER ======================= -->
+<section class="cover">
+  <div class="band">
+    <div class="kicker">MediSaathi · Presentation prep · Doc 04</div>
+    <h1>Frontend: the React web app</h1>
+    <div class="sub">One React + Vite codebase that runs inside the Android WebView for the patient and in the browser as the caregiver dashboard. Updated for the 10 PM prototype: what the demo UI contains, what is designed for next, and the questions judges are likely to ask.</div>
+  </div>
+  <div class="inside">
+    <h3>What's inside</h3>
+    <ul>
+      <li><b>Prototype UI scope (10 PM) vs full design</b></li>
+      <li>Role of the frontend and the challenge mapping</li>
+      <li>Tech stack and why each library</li>
+      <li>Folder structure and conventions</li>
+      <li>Routing, guards and navigation map</li>
+      <li>State management and data hooks</li>
+      <li>Firebase client setup and offline cache</li>
+      <li>Every screen, with wireframes</li>
+      <li>Component kit and layouts</li>
+      <li>Elderly-first UX and accessibility</li>
+      <li>Theming, dark mode and large text</li>
+      <li>Language: English prototype, Hindi next</li>
+      <li>Offline behaviour, API client, errors</li>
+      <li>Performance and verification</li>
+      <li>Build map (sprints M1–M8)</li>
+      <li>30 judge questions with answers</li>
+      <li>Cheat sheet and glossary</li>
+    </ul>
+  </div>
+  <div class="meta">
+    <table>
+      <tr><td><b>Project</b></td><td>MediSaathi (Medicine Companion for Elderly: Adherence + Safety)</td></tr>
+      <tr><td><b>Event</b></td><td>Microland Hackathon, Hybrid Mobile App track (deadline moved to 10:00 PM, 28 Nov 2026)</td></tr>
+      <tr><td><b>Team</b></td><td>MediSaathi (code in <code>MediSaathi/</code>)</td></tr>
+      <tr><td><b>Version</b></td><td>v2.0, 28 Nov 2026 (10 PM prototype scope)</td></tr>
+      <tr><td><b>Basis</b></td><td>PLAN.md (incl. §0) + CLAUDE.md M1–M8 + challenge brief</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ======================= TOC ======================= -->
+<section class="toc">
+  <h2>Contents</h2>
+  <ol start="0">
+    <li><a href="#scope">Prototype UI scope vs full design</a></li>
+    <li><a href="#role">Role of the frontend</a></li>
+    <li><a href="#stack">Tech stack and why</a></li>
+    <li><a href="#structure">Folder structure and conventions</a></li>
+    <li><a href="#routing">Routing, guards and navigation</a></li>
+    <li><a href="#state">State management and data hooks</a></li>
+    <li><a href="#firebase">Firebase client setup and the offline cache</a></li>
+    <li><a href="#screens-patient">Patient screens</a></li>
+    <li><a href="#screens-caregiver">Caregiver screens</a></li>
+    <li><a href="#kit">Component kit and layouts</a></li>
+    <li><a href="#ux">Elderly-first UX and accessibility</a></li>
+    <li><a href="#theme">Theming: light, dark, large text</a></li>
+    <li><a href="#i18n">Language: English prototype, Hindi next</a></li>
+    <li><a href="#offline">Offline behaviour</a></li>
+    <li><a href="#api">API client and error handling</a></li>
+    <li><a href="#perf">Performance</a></li>
+    <li><a href="#verify">Testing and verification</a></li>
+    <li><a href="#buildmap">Build map and status</a></li>
+    <li><a href="#qa">Likely judge questions and model answers</a></li>
+    <li><a href="#facts">Numbers and facts to remember</a></li>
+    <li><a href="#glossary">Glossary</a></li>
+  </ol>
+  <div class="callout info">
+    <span class="label">How to read this</span>
+    <p>Section 0 says what the 10 PM prototype actually contains; read it first. Sections 1 to 6 explain how the app is put together. Sections 7 and 8 walk through every screen the judges will see. Sections 9 to 16 cover quality: UX, theme, language, offline, errors, speed and testing. The last three sections are for rehearsal. Purple "Say this" boxes are lines you can use word for word in the presentation.</p>
+  </div>
+  <div class="callout warn">
+    <span class="label">Status note</span>
+    <p>The deadline moved to <b>10:00 PM on 28 Nov 2026</b>, so the build is now an ~8-hour prototype in sprints M1–M8 (PLAN §0, which overrides the rest of the plan). Sprint M1 is in progress: the <code>shared/</code> package and the server skeleton exist, but <b>the client is not scaffolded yet</b>. This document describes the design in the present tense and marks each part <span class="pill">Prototype</span> (in the demo build), <span class="pill warn">Next step</span> (designed, not in the prototype) or <span class="pill danger">Verify</span> (check the code before claiming it). Before presenting, check CLAUDE.md §7 (progress log) and never claim UI that wasn't finished.</p>
+  </div>
+</section>
+
+<!-- ======================= 0. PROTOTYPE SCOPE ======================= -->
+<h1 id="scope">0. Prototype UI scope vs full design</h1>
+
+<div class="callout key">
+  <span class="label">What changed</span>
+  <p>The hackathon deadline moved from 24 hours to <b>10:00 PM today</b>, leaving about 8 hours of build time. PLAN §0 cut the scope to what can be demoed end to end; everything else in this document stays as the designed <b>next step</b>. The frontend rules did not change: elderly-first sizes, theme tokens, one primary action per screen, native features only through <code>native/*</code> wrappers. One rule did change: <b>no i18n in the prototype</b>. Screens use short, plain English strings directly in JSX (CLAUDE.md §3).</p>
+</div>
+
+<h2>Screens and features</h2>
+<table class="compact">
+  <thead><tr><th style="width:24%">Screen / feature</th><th style="width:15%">Status</th><th>In the prototype</th></tr></thead>
+  <tbody>
+    <tr><td class="k">Login / Signup</td><td><span class="pill">Prototype</span></td><td>Email + password. Signup creates <code>users/{uid}</code> with name, age and role. RequireAuth + RequireRole + redirect by role. Session survives refresh.</td></tr>
+    <tr><td class="k">Today</td><td><span class="pill">Prototype</span></td><td>Timeline grouped Morning / Afternoon / Evening / Night, DoseCard, progress (taken ÷ due), Taken via <code>markDose()</code> with stock decrement, Skip, Undo (5 min), refill alert when stock is low. Works offline.</td></tr>
+    <tr><td class="k">Meds list</td><td><span class="pill">Prototype</span></td><td>Stock, low-stock chip, <b>delete</b> (behind the biometric lock and a confirmation). No edit.</td></tr>
+    <tr><td class="k">MedForm (add)</td><td><span class="pill">Prototype</span></td><td>DrugAutocomplete (server search, bundled seed list of ~40 Indian brands as fallback), auto times from <code>buildSchedule</code>, save → medication + batched 7-day dose events → interaction warning sheet.</td></tr>
+    <tr><td class="k">Assistant</td><td><span class="pill">Prototype</span></td><td>Editable input, suggestion chips, MicButton (<code>native/voice.js</code>), loading card, ProposalCard, WhySheet, emergency card with <code>tel:108</code>, Approve / Reject.</td></tr>
+    <tr><td class="k">Profile</td><td><span class="pill">Prototype</span></td><td>Name, age, meal times, theme (System / Light / Dark), large text, biometric lock toggle, <b>Invite caregiver</b> code with countdown, logout.</td></tr>
+    <tr><td class="k">Biometric app lock</td><td><span class="pill">Prototype</span></td><td>Fingerprint prompt when the app resumes after <b>2 minutes</b> in the background; <code>requireUnlock()</code> before delete and approve (M6).</td></tr>
+    <tr><td class="k">Caregiver dashboard</td><td><span class="pill">Prototype</span></td><td><code>/c/link</code> code entry, <code>/c/dashboard</code> with live PatientCards.</td></tr>
+    <tr><td class="k">Caregiver patient detail</td><td><span class="pill">Prototype</span></td><td>Today (read-only), Meds, Alerts + Acknowledge, 7-day adherence bars.</td></tr>
+    <tr><td class="k">Dark mode, large text, status bar</td><td><span class="pill">Prototype</span></td><td>Theme tokens + <code>.dark</code> class, 18 → 22 px root font, status bar colour on Android.</td></tr>
+    <tr><td class="k">Hindi / i18n</td><td><span class="pill warn">Next step</span></td><td>Plain English strings in JSX. i18next, <code>en.json</code>/<code>hi.json</code> and the language switch are designed (§12).</td></tr>
+    <tr><td class="k">Onboarding</td><td><span class="pill warn">Next step</span></td><td>No language/consent/permission-explainer/meal-time steps. Meal times are edited in Profile; permissions are requested by native init.</td></tr>
+    <tr><td class="k">Unlock screen, biometric login</td><td><span class="pill warn">Next step</span></td><td>The lock prompt on resume exists; a dedicated Unlock page with "Use password" and "Use fingerprint next time?" login are next steps.</td></tr>
+    <tr><td class="k">Edit medicine</td><td><span class="pill warn">Next step</span></td><td>Delete and re-add instead.</td></tr>
+    <tr><td class="k">Patient History screen</td><td><span class="pill warn">Next step</span></td><td>7-day bars exist only in caregiver patient detail.</td></tr>
+    <tr><td class="k">Invite QR, unlink</td><td><span class="pill warn">Next step</span></td><td>The 6-digit code with countdown is in the prototype.</td></tr>
+    <tr><td class="k">Dashboard filter, search, tab-title count</td><td><span class="pill warn">Next step</span></td><td>Not in the M7 sprint card. Build only if time allows.</td></tr>
+    <tr><td class="k">NextDoseBanner, ProgressRing</td><td><span class="pill danger">Verify</span></td><td>"Progress" is in M3; whether it is a ring and whether the next-dose banner exists depends on the build.</td></tr>
+    <tr><td class="k"><code>/dev/kit</code>, a11y audit</td><td><span class="pill warn">Next step</span></td><td>Replaced by smoke checks per sprint.</td></tr>
+  </tbody>
+</table>
+
+<h2>Routes in the prototype</h2>
+<table class="compact">
+  <thead><tr><th style="width:34%">Route</th><th style="width:15%">Status</th><th>Screen</th></tr></thead>
+  <tbody>
+    <tr><td><code>/login</code>, <code>/signup</code></td><td><span class="pill">Prototype</span></td><td>Public auth screens.</td></tr>
+    <tr><td><code>/p/today</code>, <code>/p/meds</code>, <code>/p/meds/new</code></td><td><span class="pill">Prototype</span></td><td>Patient home, list, add form.</td></tr>
+    <tr><td><code>/p/assistant</code>, <code>/p/profile</code></td><td><span class="pill">Prototype</span></td><td>AI assistant, profile and settings.</td></tr>
+    <tr><td><code>/c/dashboard</code>, <code>/c/patients/:uid</code>, <code>/c/link</code></td><td><span class="pill">Prototype</span></td><td>Caregiver dashboard, patient detail, link by code.</td></tr>
+    <tr><td><code>/onboarding/*</code>, <code>/unlock</code></td><td><span class="pill warn">Next step</span></td><td>First-run flow; dedicated unlock page.</td></tr>
+    <tr><td><code>/p/meds/:medId</code>, <code>/p/history</code></td><td><span class="pill warn">Next step</span></td><td>Edit medicine; patient history.</td></tr>
+    <tr><td><code>/c/profile</code>, <code>/dev/*</code></td><td><span class="pill danger">Verify</span></td><td>Not named in the sprints.</td></tr>
+  </tbody>
+</table>
+
+<h2>The frontend in the reduced demo (PLAN §0)</h2>
+<ol>
+  <li><b>Native (1 min):</b> open the APK → fingerprint unlock → Today; toggle dark mode and large text in Profile.</li>
+  <li><b>AI (2.5 min):</b> mic → "I take Telma 40 for BP, Glycomet 500 for diabetes and Ecosprin 75, make a simple schedule" → ProposalCard with an interaction warning and <b>Why?</b> → Approve with fingerprint → Today updates.</li>
+  <li><b>Reminder + offline (2 min):</b> airplane mode → reminder fires → <b>Taken</b> from the notification → Today shows ✓ → back online → caregiver dashboard updates live.</li>
+  <li><b>Caregiver (2 min):</b> a missed dose shows as a red alert on the dashboard → Acknowledge; show the low-stock refill alert.</li>
+</ol>
+
+<h2>Slip rule: what the UI loses first</h2>
+<p>If a sprint overruns by more than 20 minutes, the lead may cut, in this order: 7-day adherence bars → biometric on approve (keep the app lock) → Undo → native speech plugin (keep the Gboard keyboard mic) → refill alert → the Taken action on the notification (keep the notification). Check what was actually cut before describing these features on stage.</p>
+
+<div class="callout say">
+  <span class="label">Say this</span>
+  <p>"In eight hours we built the flows that matter for adherence and safety: add medicines, take them, the AI schedule with approval, and the live caregiver view. Hindi, onboarding, editing and history are designed and documented as our next steps."</p>
+</div>
+
+<!-- ======================= 1. ROLE ======================= -->
+<h1 class="nobreak" id="role">1. Role of the frontend</h1>
+
+<p>The frontend is everything the user sees and touches. In MediSaathi it is a single <b>React 18</b> single-page app built with <b>Vite</b>. The same compiled bundle is used in two places:</p>
+
+<div class="grid2">
+  <div class="card">
+    <h4>Patient: Android app</h4>
+    <p>The bundle is packaged inside a <b>Capacitor</b> native shell and shown in an Android <b>WebView</b> (a full-screen browser view inside the app). The patient gets a phone layout: bottom tabs, a large centre Assistant button, large text and buttons, voice input, fingerprint unlock and reminders that work with no internet.</p>
+  </div>
+  <div class="card">
+    <h4>Caregiver: web dashboard</h4>
+    <p>The same bundle opens in a normal browser. In the prototype it is served from the lead's laptop (Vite dev server or a local build); <b>Firebase Hosting</b> is the post-hackathon plan. The caregiver gets a desktop layout: a left sidebar, live patient cards, patient detail with alerts and 7-day bars. Below 768 px wide the sidebar collapses to a top bar, so it also works on a phone browser.</p>
+  </div>
+</div>
+
+<h2>Routes are chosen by role, not by platform</h2>
+<p>The app does not ask "am I on Android or in a browser?" to decide what to show. It asks "is this user a <code>patient</code> or a <code>caregiver</code>?" The role is stored on the user's profile document in Firestore (<code>users/{uid}.role</code>). Patients land on <code>/p/today</code>, caregivers on <code>/c/dashboard</code>.</p>
+<p>This has two practical benefits. A patient account can be demoed on a laptop browser if a phone fails, and a caregiver could log in to the same APK on a phone. Caregiver push via FCM is a next step (cut from the prototype), so in the reduced demo the caregiver uses the laptop dashboard. The platform only changes small things, such as whether the fingerprint toggle is shown and whether reminders are scheduled on the device.</p>
+
+<h2>What the frontend owns, and what it doesn't</h2>
+<table>
+  <thead><tr><th style="width:50%">The frontend does</th><th>The frontend does not</th></tr></thead>
+  <tbody>
+    <tr><td>Reads and writes the user's own data directly in Firestore (medicines, dose events, alerts, profile). Security rules decide what is allowed.</td><td>Hold any secret. The Groq LLM key lives only on the server.</td></tr>
+    <tr><td>Generates dose events on the device with the shared <code>generateDoseEvents</code>, so adding a medicine works offline.</td><td>Call the LLM. It calls <code>POST /api/agent/propose</code>, and the server runs the agent.</td></tr>
+    <tr><td>Shows the AI proposal and asks for approval (and biometrics if the lock is on).</td><td>Write AI results. Only the server's approve endpoint writes them.</td></tr>
+    <tr><td>Calls native features through small wrappers in <code>client/src/native/*</code>.</td><td>Import Capacitor plugins inside screens. Screens never touch plugins directly.</td></tr>
+    <tr><td>Validates forms with the same zod schemas the server uses.</td><td>Link caregiver and patient accounts. That is a server endpoint, because rules can't safely update two users at once.</td></tr>
+  </tbody>
+</table>
+
+<h2>Mapping to the challenge brief</h2>
+<table>
+  <thead><tr><th style="width:42%">Challenge asks for</th><th>Frontend delivers</th></tr></thead>
+  <tbody>
+    <tr><td>Hybrid architecture: native shell + WebView screens</td><td>All screens are web (React) inside the Capacitor shell.</td></tr>
+    <tr><td>Web layer: core workflows, forms, search/filter, dashboards rendered via web</td><td>Medicine form with zod validation; drug search with autocomplete; caregiver dashboard with live cards; patient detail with alerts and 7-day adherence bars. Filter and name search are a next step if time runs out.</td></tr>
+    <tr><td>Native features: profile, theme (light/dark), biometric login, offline cache, push</td><td>Profile screen; System/Light/Dark theme plus large text; biometric app lock on resume and before delete/approve (via <code>native/biometric.js</code>); offline banner and cached data; on-device reminder notifications. Biometric <i>login</i> and FCM push are next steps (see §0).</td></tr>
+    <tr><td>Trust &amp; control: AI shows "why", user approves</td><td><code>ProposalCard</code> with a <b>Why?</b> on every row, sources on every warning, explicit Approve / Reject.</td></tr>
+    <tr><td>User Interaction Page; voice inputs via mobile</td><td>Assistant screen with a big mic button and an always-editable transcript box.</td></tr>
+  </tbody>
+</table>
+
+<div class="callout say">
+  <span class="label">Say this</span>
+  <p>"We wrote the UI once. The same React app is the patient's Android app and the caregiver's web dashboard. What you see depends on who you are, not what device you're on."</p>
+</div>
+
+<!-- ======================= 2. STACK ======================= -->
+<h1 class="nobreak" id="stack">2. Tech stack and why</h1>
+
+<p>The whole project is <b>JavaScript only</b> (no TypeScript), using ES modules (<code>"type": "module"</code>). Important function signatures carry <b>JSDoc</b> comments so editors still show hints. Runtime validation comes from <b>zod</b>, so we get type safety where it matters most: at the boundaries (forms, API inputs, AI output).</p>
+
+<table class="compact">
+  <thead><tr><th style="width:17%">Concern</th><th style="width:25%">Library</th><th>Why we chose it</th></tr></thead>
+  <tbody>
+    <tr><td class="k">Build / dev</td><td>Vite</td><td>Instant dev server, fast production builds, simple config. Environment variables are exposed to the app only if prefixed <code>VITE_</code>.</td></tr>
+    <tr><td class="k">UI</td><td>React 18 + React Router (data router)</td><td>The team already knows React. React Router handles nested route trees and guards cleanly.</td></tr>
+    <tr><td class="k">Styling</td><td>Tailwind CSS v4 via <code>@tailwindcss/vite</code></td><td>Very fast to style, no separate CSS files per component. Dark mode is one class on <code>&lt;html&gt;</code>. Large text works because sizes are in <code>rem</code>.</td></tr>
+    <tr><td class="k">State</td><td>Zustand</td><td>Tiny store library for UI and session state only (two stores). No boilerplate.</td></tr>
+    <tr><td class="k">Data</td><td>Firebase JS SDK (modular)</td><td>Auth plus Firestore with realtime listeners and a built-in offline cache. Modular imports keep the bundle small.</td></tr>
+    <tr><td class="k">Charts</td><td>Recharts <span class="pill danger">Verify</span></td><td>7-day adherence bars in caregiver patient detail. Planned with Recharts; simple CSS bars are fine if time is short.</td></tr>
+    <tr><td class="k">Dates</td><td>date-fns + date-fns-tz</td><td>All display and generation in the user's timezone (default <code>Asia/Kolkata</code>). Tree-shakeable.</td></tr>
+    <tr><td class="k">i18n</td><td>i18next + react-i18next <span class="pill warn">Next step</span></td><td>Designed for English + Hindi. The prototype uses plain English strings in JSX (CLAUDE.md rule).</td></tr>
+    <tr><td class="k">Icons</td><td>lucide-react</td><td>Clean, consistent icons. Always shown next to a text label.</td></tr>
+    <tr><td class="k">QR</td><td>qrcode.react <span class="pill warn">Next step</span></td><td>Would show the invite code as a QR. The prototype shows the 6-digit code with a countdown.</td></tr>
+    <tr><td class="k">Fuzzy search</td><td>Fuse.js</td><td>Only for the bundled fallback list in drug autocomplete (~40 seed brands in the prototype). Online, the server does the search.</td></tr>
+    <tr><td class="k">Toasts</td><td>In-house <code>Toaster</code> (Zustand)</td><td>A few lines of code; avoids another dependency.</td></tr>
+    <tr><td class="k">Validation</td><td>zod (from <code>@ms/shared</code>)</td><td>The same <code>medicationSchema</code> validates the form on the client and the data on the server.</td></tr>
+    <tr><td class="k">Native shell</td><td>Capacitor 8 (or 7, chosen in M4)</td><td>Wraps the web build as an Android app; plugins for notifications, biometrics and speech (push: next step). Covered in docs 05 and 06.</td></tr>
+  </tbody>
+</table>
+
+<h2>What we deliberately did not use</h2>
+<table class="compact">
+  <thead><tr><th style="width:24%">Not used</th><th>Reason</th></tr></thead>
+  <tbody>
+    <tr><td class="k">TypeScript</td><td>Team requirement and setup cost under a hackathon clock. zod + JSDoc cover the important checks.</td></tr>
+    <tr><td class="k">Ionic / MUI / other component library</td><td>Learning cost and weight. Our elderly-first rules (56 px buttons, 18 px base font, specific contrast) mean we would override most of the defaults anyway. A small in-house kit of about 15 components is faster to get exactly right.</td></tr>
+    <tr><td class="k">Redux / React Query</td><td>Firestore listeners already cache data and push updates. A second cache would duplicate data and create sync bugs.</td></tr>
+    <tr><td class="k">React Native / Flutter</td><td>No WebView reuse, so the caregiver dashboard would be a second app. Flutter is Dart, not JS.</td></tr>
+    <tr><td class="k">Toast library</td><td>Ours is tiny and themed with our tokens.</td></tr>
+    <tr><td class="k">Next.js / SSR</td><td>Everything is behind login, so there is no SEO need. A static SPA is also what Capacitor needs (<code>webDir: dist</code>).</td></tr>
+  </tbody>
+</table>
+
+<h2>Wiring details</h2>
+<ul>
+  <li><b>Environment variables</b> (<code>client/.env</code>): <code>VITE_FIREBASE_API_KEY</code>, <code>VITE_FIREBASE_AUTH_DOMAIN</code>, <code>VITE_FIREBASE_PROJECT_ID</code>, <code>VITE_FIREBASE_STORAGE_BUCKET</code>, <code>VITE_FIREBASE_MESSAGING_SENDER_ID</code>, <code>VITE_FIREBASE_APP_ID</code>, <code>VITE_API_BASE_URL</code>. In the prototype <code>VITE_API_BASE_URL</code> is <code>http://localhost:8080</code> for the laptop dashboard and the <b>cloudflared tunnel URL</b> (<code>*.trycloudflare.com</code>) for the APK. A quick tunnel URL changes each time the tunnel restarts, so the final APK is rebuilt in M8 against the live URL. The Firebase web config is <b>public by design</b>; security comes from Firestore rules. No secret ever goes in a <code>VITE_</code> variable, because Vite bakes them into the bundle.</li>
+  <li><b><code>@shared</code> alias</b>: <code>vite.config.js</code> maps <code>@shared</code> to the <code>@ms/shared</code> workspace package. The client imports <code>buildSchedule</code>, <code>generateDoseEvents</code>, <code>doseEventId</code>, <code>notificationId</code>, constants and zod schemas from there. The server imports the same code, so a dose generated offline on the phone has the same ID as one generated by the server.</li>
+  <li><b>npm workspaces</b>: <code>shared</code>, <code>server</code>, <code>client</code> live in one monorepo. Commands: <code>npm run dev -w client</code> (port 5173), <code>npm run build -w client</code>.</li>
+</ul>
+
+<!-- ======================= 3. STRUCTURE ======================= -->
+<h1 class="nobreak" id="structure">3. Folder structure and conventions</h1>
+
+<pre class="diagram">client/
+├─ index.html
+├─ vite.config.js            # @tailwindcss/vite, react plugin, alias @shared
+├─ capacitor.config.json     # appId, appName, webDir: "dist", plugin config
+├─ android/                  # generated by `npx cap add android` (committed)
+├─ public/                   # icons, DDInter attribution
+└─ src/
+   ├─ main.jsx               # bootstraps app, theme, native init
+   ├─ index.css              # tailwind import, theme tokens, dark variant
+   ├─ app/
+   │  ├─ App.jsx             # providers, ErrorBoundary, Toaster, router
+   │  ├─ routes.jsx          # patient + caregiver trees, guards
+   │  └─ guards.jsx          # RequireAuth, RequireRole, RequireUnlock
+   ├─ lib/
+   │  ├─ firebase.js         # app, auth (native-aware persistence), db (persistent cache)
+   │  ├─ api.js              # fetch wrapper: ID token, timeout, error mapping
+   │  ├─ platform.js         # isNative, platform name
+   │  └─ time.js             # IST helpers, formatters
+   ├─ hooks/                 # useAuthUser, useProfile, useMedications,
+   │                         # useDoseEvents, useAlerts, useOnline
+   ├─ native/                # init, notifications, biometric, voice, prefs (push: next)
+   ├─ store/
+   │  ├─ session.js          # user, profile, role, unlocked, lastBackgroundAt
+   │  └─ ui.js               # theme, largeText, online, toasts
+   ├─ components/            # Button, BigButton, Card, Sheet, Toggle, Field, MedPill, ...
+   ├─ features/
+   │  ├─ auth/               # Login, Signup   (Unlock page: next step)
+   │  ├─ onboarding/         # next step: Language, Consent, Permissions, ExactAlarm
+   │  ├─ today/              # TodayScreen, DoseCard, NextDoseBanner, ProgressRing
+   │  ├─ meds/               # MedList, MedForm, DrugAutocomplete
+   │  ├─ assistant/          # AssistantScreen, MicButton, ProposalCard, WhySheet
+   │  ├─ history/            # next step (7-day bars live in caregiver detail)
+   │  ├─ profile/            # ProfileScreen, CaregiverInvite (code; QR next step)
+   │  └─ caregiver/          # Dashboard, PatientCard, PatientDetail, AlertList, LinkPatient
+   └─ i18n/                  # next step: index.js, en.json, hi.json</pre>
+<p class="small muted">The tree is the full design (PLAN §5). Folders marked "next step" are not created in the prototype. The client is scaffolded in M1.</p>
+
+<h2>What each layer is for</h2>
+<table class="compact">
+  <thead><tr><th style="width:18%">Folder</th><th>Job</th><th style="width:32%">Rule</th></tr></thead>
+  <tbody>
+    <tr><td class="k">app/</td><td>Top-level wiring: providers, error boundary, toaster, router, guards.</td><td>No business logic here.</td></tr>
+    <tr><td class="k">lib/</td><td>Infrastructure singletons and helpers: Firebase instances, HTTP wrapper, platform check, time formatting.</td><td>Plain JS modules, no React.</td></tr>
+    <tr><td class="k">hooks/</td><td>Live data from Firestore wrapped in React hooks.</td><td>Every data hook returns <code>{data, loading, error, fromCache}</code>.</td></tr>
+    <tr><td class="k">native/</td><td>Thin wrappers around Capacitor plugins.</td><td>Screens import these, never plugins. Each degrades gracefully on web (<code>Capacitor.isNativePlatform()</code>).</td></tr>
+    <tr><td class="k">store/</td><td>Zustand stores for session and UI state.</td><td>Never store Firestore data here.</td></tr>
+    <tr><td class="k">components/</td><td>Reusable presentational pieces (the kit).</td><td>Use theme tokens; no hard-coded colours.</td></tr>
+    <tr><td class="k">features/</td><td>Screens and their private sub-components, grouped by feature.</td><td>One feature per folder.</td></tr>
+    <tr><td class="k">i18n/ <span class="pill warn">Next step</span></td><td>Translation setup and resource files.</td><td>When added, every key exists in both <code>en.json</code> and <code>hi.json</code>.</td></tr>
+  </tbody>
+</table>
+
+<h2>Code conventions (from CLAUDE.md, non-negotiable)</h2>
+<ul>
+  <li>One component per file. React components are PascalCase <code>.jsx</code> files (<code>DoseCard.jsx</code>); other modules are camelCase <code>.js</code> (<code>useDoseEvents.js</code>).</li>
+  <li><b>Named exports</b> only (<code>export function DoseCard()</code>), which makes refactoring and searching easier.</li>
+  <li>Pure logic (schedule, dose generation, IDs, schemas) lives in <code>shared/</code>, never duplicated in the client.</li>
+  <li>Firestore paths, field names and statuses match PLAN §11 exactly. Dose event IDs are <code>${medId}_${yyyyMMdd}_${HHmm}</code> from IST local time.</li>
+  <li><b>Prototype rule:</b> user-visible strings are short, plain English directly in JSX. Moving them behind <code>t('key')</code> is the first i18n step.</li>
+  <li>Colours come from CSS variables (theme tokens), never hex codes in components.</li>
+  <li>Every screen must look right in light, dark and large-text modes.</li>
+</ul>
+
+<!-- ======================= 4. ROUTING ======================= -->
+<h1 id="routing">4. Routing, guards and navigation</h1>
+
+<h2>Full route tree</h2>
+<pre class="diagram">/                         → redirect by auth state and role
+/login, /signup           public                                        [prototype]
+/onboarding/*             first run: language → consent → permissions   [next step]
+/unlock                   native lock page with password fallback       [next step]
+
+Patient tree   (RequireAuth + RequireRole('patient'), lock prompt on resume)
+  /p/today                default tab                                   [prototype]
+  /p/meds                 medicine list (delete, no edit)               [prototype]
+  /p/meds/new             form (manual add)                             [prototype]
+  /p/meds/:medId          edit                                          [next step]
+  /p/assistant            AI assistant (voice + text)                   [prototype]
+  /p/history              7-day adherence                               [next step]
+  /p/profile              profile, theme, large text, lock, invite      [prototype]
+
+Caregiver tree (RequireAuth + RequireRole('caregiver'))
+  /c/dashboard            all linked patients, live                     [prototype]
+  /c/patients/:uid        today, meds, alerts, 7-day bars               [prototype]
+  /c/link                 enter invite code                             [prototype]
+  /c/profile              caregiver profile                             [verify]
+
+Dev only (full design: removed from production builds)
+  /dev/kit, /dev/spike    component gallery, plugin spike               [next step]</pre>
+
+<h2>Guards (<code>app/guards.jsx</code>)</h2>
+<p>A <b>guard</b> is a wrapper component that sits around a group of routes and decides whether the user may see them. If not, it redirects.</p>
+<table>
+  <thead><tr><th style="width:22%">Guard</th><th>What it checks</th><th style="width:28%">If it fails</th></tr></thead>
+  <tbody>
+    <tr><td class="k">RequireAuth</td><td>Waits for the first <code>onAuthStateChanged</code> callback from Firebase Auth. Until then it shows a splash screen, so the user never sees a flash of the login page while the saved session loads.</td><td>Redirect to <code>/login</code>.</td></tr>
+    <tr><td class="k">RequireRole(role)</td><td>Reads <code>session.profile.role</code>.</td><td>Redirect to that role's home (<code>/p/today</code> or <code>/c/dashboard</code>).</td></tr>
+    <tr><td class="k">RequireUnlock</td><td>On native, if biometric lock is on and <code>session.unlocked</code> is false. Prototype (M6): the app locks after 2 minutes in the background and shows the fingerprint prompt on resume. Whether that is a guard + page or a prompt over the current screen depends on the build <span class="pill danger">Verify</span>.</td><td>Show the unlock prompt (full design: redirect to <code>/unlock</code>).</td></tr>
+  </tbody>
+</table>
+<p><b>Onboarding gating</b> <span class="pill warn">Next step</span>: in the full design onboarding is shown once per user, with a flag in the profile mirrored in device Preferences. The prototype has no onboarding. Signup collects name, age and role; meal times start at the defaults and are edited in Profile; the notification and exact-alarm permissions are requested by <code>native/init.js</code> at launch.</p>
+
+<h2>Navigation map</h2>
+<figure>
+<svg width="640" height="300" viewBox="0 0 640 300" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="11">
+  <defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#0f766e"/></marker></defs>
+  <rect x="260" y="10" width="120" height="34" rx="6" fill="#0f766e"/><text x="320" y="31" fill="#fff" text-anchor="middle" font-weight="700">/ (redirect)</text>
+  <rect x="20" y="78" width="130" height="34" rx="6" fill="#fff" stroke="#0f766e" stroke-width="1.5"/><text x="85" y="99" text-anchor="middle">/login · /signup</text>
+  <rect x="180" y="78" width="130" height="34" rx="6" fill="#fff" stroke="#b45309" stroke-width="1.5" stroke-dasharray="4 3"/><text x="245" y="99" text-anchor="middle">/onboarding (next)</text>
+  <rect x="340" y="78" width="110" height="34" rx="6" fill="#fff" stroke="#0f766e" stroke-width="1.5"/><text x="395" y="99" text-anchor="middle">lock prompt</text>
+  <line x1="300" y1="44" x2="90" y2="78" stroke="#0f766e" marker-end="url(#ar)"/><text x="150" y="58" fill="#5b6575" font-size="9.5">signed out</text>
+  <line x1="310" y1="44" x2="250" y2="78" stroke="#0f766e" marker-end="url(#ar)"/><text x="235" y="66" fill="#5b6575" font-size="9.5">first run</text>
+  <line x1="330" y1="44" x2="390" y2="78" stroke="#0f766e" marker-end="url(#ar)"/><text x="372" y="62" fill="#5b6575" font-size="9.5">locked</text>
+  <rect x="20" y="150" width="290" height="140" rx="8" fill="#e6f4f2" stroke="#0f766e"/>
+  <text x="165" y="170" text-anchor="middle" font-weight="700" fill="#0f766e">Patient (bottom tabs, mobile)</text>
+  <g font-size="10.5">
+    <rect x="32" y="182" width="80" height="26" rx="5" fill="#fff" stroke="#0f766e"/><text x="72" y="199" text-anchor="middle">Today</text>
+    <rect x="122" y="182" width="80" height="26" rx="5" fill="#fff" stroke="#0f766e"/><text x="162" y="199" text-anchor="middle">Meds</text>
+    <rect x="212" y="182" width="86" height="26" rx="13" fill="#0f766e"/><text x="255" y="199" text-anchor="middle" fill="#fff" font-weight="700">Assistant</text>
+    <rect x="32" y="218" width="80" height="26" rx="5" fill="#fff" stroke="#b45309" stroke-dasharray="4 3"/><text x="72" y="235" text-anchor="middle">History (next)</text>
+    <rect x="122" y="218" width="80" height="26" rx="5" fill="#fff" stroke="#0f766e"/><text x="162" y="235" text-anchor="middle">Profile</text>
+    <rect x="212" y="218" width="86" height="26" rx="5" fill="#fff" stroke="#0f766e" stroke-dasharray="3 2"/><text x="255" y="235" text-anchor="middle">Med form</text>
+    <text x="165" y="270" text-anchor="middle" fill="#5b6575" font-size="9.5">/p/* · RequireAuth + RequireRole + lock on resume</text>
+  </g>
+  <rect x="330" y="150" width="290" height="140" rx="8" fill="#fdf3e4" stroke="#b45309"/>
+  <text x="475" y="170" text-anchor="middle" font-weight="700" fill="#b45309">Caregiver (sidebar, desktop)</text>
+  <g font-size="10.5">
+    <rect x="342" y="182" width="126" height="26" rx="5" fill="#fff" stroke="#b45309"/><text x="405" y="199" text-anchor="middle">Dashboard</text>
+    <rect x="478" y="182" width="130" height="26" rx="5" fill="#fff" stroke="#b45309"/><text x="543" y="199" text-anchor="middle">Patient detail</text>
+    <rect x="342" y="218" width="126" height="26" rx="5" fill="#fff" stroke="#b45309"/><text x="405" y="235" text-anchor="middle">Link patient</text>
+    <rect x="478" y="218" width="130" height="26" rx="5" fill="#fff" stroke="#b45309"/><text x="543" y="235" text-anchor="middle">Profile</text>
+    <text x="475" y="270" text-anchor="middle" fill="#5b6575" font-size="9.5">/c/* · RequireAuth + RequireRole</text>
+  </g>
+  <line x1="290" y1="44" x2="165" y2="150" stroke="#0f766e" marker-end="url(#ar)"/><text x="185" y="132" fill="#5b6575" font-size="9.5">role = patient</text>
+  <line x1="350" y1="44" x2="475" y2="150" stroke="#b45309" marker-end="url(#ar)"/><text x="430" y="132" fill="#5b6575" font-size="9.5">role = caregiver</text>
+</svg>
+<figcaption>Figure 1. The root route redirects by auth state and role. Guards protect each tree. Dashed amber boxes are next steps, not in the 10 PM prototype.</figcaption>
+</figure>
+
+<h2>Layouts</h2>
+<ul>
+  <li><b>PatientLayout</b> <span class="pill">Prototype</span>: content area plus a bottom tab bar with a large centre <b>Assistant</b> button, because voice is the easiest way in for an elderly user. Full design: Today · Meds · Assistant · History · Profile. In the prototype History is a next step, so the tabs are likely Today · Meds · Assistant · Profile <span class="pill danger">Verify</span>.</li>
+  <li><b>CaregiverLayout</b> <span class="pill">Prototype</span>: a left sidebar (Dashboard, Link patient, Profile). Under 768 px it collapses into a top bar.</li>
+</ul>
+
+<!-- ======================= 5. STATE ======================= -->
+<h1 class="nobreak" id="state">5. State management and data hooks</h1>
+
+<p>There are two kinds of state in the app, and we keep them strictly apart:</p>
+<div class="grid2">
+  <div class="card">
+    <h4>UI and session state (Zustand)</h4>
+    <p>Who is logged in, which theme, whether the app is unlocked, the toast queue. Small, local, not stored in the database.</p>
+  </div>
+  <div class="card">
+    <h4>Data (Firestore hooks)</h4>
+    <p>Medicines, dose events, alerts, profile. Lives in Firestore, cached on the device by the Firebase SDK, delivered to React through hooks that wrap <code>onSnapshot</code>.</p>
+  </div>
+</div>
+
+<h2>The two Zustand stores</h2>
+<table>
+  <thead><tr><th style="width:20%">Store</th><th>Fields</th><th style="width:34%">Actions / notes</th></tr></thead>
+  <tbody>
+    <tr><td class="k">store/session.js</td><td><code>user</code> (Firebase user), <code>profile</code> (the <code>users/{uid}</code> doc), <code>role</code>, <code>unlocked</code>, <code>lastBackgroundAt</code></td><td><code>setUser</code>, <code>setProfile</code>, <code>lock()</code>, <code>unlock()</code>. Prototype: the app locks after <b>2 minutes</b> in the background when the biometric lock is on (M6; the full design in PLAN §8 says 5).</td></tr>
+    <tr><td class="k">store/ui.js</td><td><code>theme</code> ('system' | 'light' | 'dark'), <code>largeText</code>, <code>online</code>, <code>toasts[]</code></td><td>Theme and large text are saved through <code>native/prefs.js</code> (Preferences on native, localStorage on web) and also saved to the profile.</td></tr>
+  </tbody>
+</table>
+
+<h2>Data hooks</h2>
+<p>Each hook subscribes to a Firestore query with <code>onSnapshot</code> (a realtime listener) and unsubscribes when the component unmounts. They all return the same shape. M3 builds <code>useMedications</code> and <code>useDoseEvents</code>; the others are added as screens need them, so check their names in the code.</p>
+<pre><code>const { data, loading, error, fromCache } = useMedications(uid);
+
+// fromCache = snapshot.metadata.fromCache
+//   true  → the data came from the on-device cache (offline, or before the server answered)
+//   false → confirmed by the server</code></pre>
+<table class="compact">
+  <thead><tr><th style="width:26%">Hook</th><th>Returns / query</th></tr></thead>
+  <tbody>
+    <tr><td class="k">useAuthUser</td><td>The Firebase Auth user from <code>onAuthStateChanged</code>.</td></tr>
+    <tr><td class="k">useProfile</td><td>The <code>users/{uid}</code> document.</td></tr>
+    <tr><td class="k">useMedications(uid)</td><td><code>users/{uid}/medications</code>, active ones.</td></tr>
+    <tr><td class="k">useDoseEvents(uid, {from, to})</td><td><code>where('scheduledAt','&gt;=',from)</code>, <code>where('scheduledAt','&lt;',to)</code>, <code>orderBy('scheduledAt')</code>. Used for "today", the caregiver's 7-day bars and the next-7-days window that feeds reminder sync.</td></tr>
+    <tr><td class="k">useAlerts(uid)</td><td><code>users/{uid}/alerts</code>, newest first.</td></tr>
+    <tr><td class="k">useOnline</td><td>Online/offline: <code>@capacitor/network</code> on native, <code>navigator.onLine</code> on web.</td></tr>
+  </tbody>
+</table>
+
+<div class="callout key">
+  <span class="label">Key idea: caregivers reuse the same hooks</span>
+  <p>The caregiver's patient detail screen calls <code>useDoseEvents(patientUid, ...)</code> with the <b>patient's</b> uid. No special caregiver API is needed. Firestore security rules allow the read only if the caregiver's uid is in the patient's <code>caregiverIds</code>. One set of hooks, enforced by the database.</p>
+</div>
+
+<h2>Why not Redux or React Query?</h2>
+<p>Those libraries exist mainly to cache server data and keep it fresh. Firestore already does both: its listeners keep a local cache, push changes in real time, and work offline. Adding Redux or React Query would mean a second copy of the same data and code to keep the two in sync. So Zustand holds only what Firestore doesn't: session and UI state.</p>
+
+<!-- ======================= 6. FIREBASE ======================= -->
+<h1 class="nobreak" id="firebase">6. Firebase client setup and the offline cache</h1>
+
+<pre><code>// lib/firebase.js
+const app = initializeApp(firebaseConfig);            // web config from VITE_FIREBASE_* (public by design)
+
+export const auth = isNative
+  ? initializeAuth(app, { persistence: indexedDBLocalPersistence })  // avoids WebView popup/redirect issues
+  : getAuth(app);
+
+export const db = initializeFirestore(app, {
+  localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+});</code></pre>
+
+<h2>Line by line</h2>
+<ul>
+  <li><b>Native-aware auth persistence.</b> <code>getAuth()</code> sets up helpers for popup and redirect sign-in, which misbehave inside a WebView. On native we call <code>initializeAuth</code> with IndexedDB persistence only. Result: the login survives app restarts and refreshes, and we avoid WebView auth errors. We use email/password, so we never need popups.</li>
+  <li><b><code>persistentLocalCache</code></b> stores Firestore data in IndexedDB on the device. Reads come from the cache instantly, and screens work with no network.</li>
+  <li><b><code>persistentMultipleTabManager</code></b> lets several browser tabs share one cache safely. This matters for the caregiver dashboard on the web, where people often open several tabs.</li>
+</ul>
+
+<h2>How offline writes and optimistic UI work</h2>
+<div class="flow">
+  <div class="step"><b>1. Tap "Taken"</b>The screen calls <code>markDose()</code>.</div>
+  <div class="arrow">→</div>
+  <div class="step"><b>2. Batched write</b>Status, <code>takenAt</code>, <code>source</code> and <code>increment(-dosePerIntake)</code> on stock.</div>
+  <div class="arrow">→</div>
+  <div class="step"><b>3. Local cache updated</b>The SDK applies the write locally at once.</div>
+  <div class="arrow">→</div>
+  <div class="step"><b>4. Listener fires</b>The Today snapshot updates; the card shows ✓ immediately.</div>
+  <div class="arrow">→</div>
+  <div class="step"><b>5. Sync later</b>When online, the queued write goes to the server. Caregiver dashboard updates live.</div>
+</div>
+<p>The UI <b>doesn't wait</b> for the write promise for Taken and Skip. Offline, that promise only resolves once the server confirms, which could be hours later. Instead, the screen renders from the local snapshot, which already contains the change. This is called an <b>optimistic update</b>.</p>
+
+<div class="callout info">
+  <span class="label">Where shared logic comes in</span>
+  <p>Adding a medicine offline also works, because dose events are generated on the device by <code>generateDoseEvents</code> from <code>@ms/shared</code> and written with deterministic IDs. If the same dose is ever written again (a retry, or the full design's launch "top-up" that refills the 7-day window), the IDs match, so nothing is duplicated. The top-up is a next step: in the prototype a medicine's dose events cover the 7 days from when it was added.</p>
+</div>
+
+<!-- ======================= 7. PATIENT SCREENS ======================= -->
+<h1 id="screens-patient">7. Patient screens</h1>
+
+<p>The patient screens are built for an elderly person on an Android phone. Each one has a single clear primary action.</p>
+
+<h2>7.1 Onboarding (first run, four steps) <span class="pill warn">Next step</span></h2>
+<div class="callout warn"><span class="label">Not in the prototype</span><p>Cut for the 10 PM deadline. Instead: signup asks name, age and role; meal times start at the defaults (07:00, 08:00, 13:00, 20:00, 22:00) and are edited in Profile; the notification and exact-alarm permissions are requested on launch with no explainer screens; the microphone permission appears on first mic tap. The four-step flow below is the designed next step.</p></div>
+<table class="compact">
+  <thead><tr><th style="width:18%">Step</th><th>What the user sees</th><th style="width:30%">Why</th></tr></thead>
+  <tbody>
+    <tr><td class="k">1. Language</td><td>Two big buttons: <b>English</b> / <b>हिंदी</b>.</td><td>Choose the language first so every later screen is readable.</td></tr>
+    <tr><td class="k">2. Consent</td><td>A plain-language summary of what we store and why; a note that AI suggestions are not medical advice; DPDP-style checkboxes. An explicit tick is required. Stores <code>consentAt</code>.</td><td>Health data needs informed consent (India's DPDP Act principles).</td></tr>
+    <tr><td class="k">3. Permissions</td><td>Each permission is explained on our own screen <i>before</i> the system prompt: notifications, then exact alarms (explainer, then the Android settings page). Microphone is asked later, on first mic tap.</td><td>People grant permissions they understand. Asking for the mic only when needed avoids a scary wall of prompts.</td></tr>
+    <tr><td class="k">4. Meal times</td><td>Wake, breakfast, lunch, dinner, bed, pre-filled (07:00, 08:00, 13:00, 20:00, 22:00) and editable.</td><td>Meal times anchor the schedule: "after breakfast" becomes a real clock time.</td></tr>
+  </tbody>
+</table>
+<p class="small muted">Permission requests go through <code>native/notifications.js</code>; the screens only call the wrapper.</p>
+
+<h2>7.2 Login, Signup and Unlock</h2>
+<ul>
+  <li><b>Login</b> <span class="pill">Prototype</span>: email + password.</li>
+  <li><b>Signup</b> <span class="pill">Prototype</span>: also asks for name, age and role. Role defaults to <code>patient</code> on native and <code>caregiver</code> on web, and can be changed. Signup creates <code>users/{uid}</code> with role defaults and empty <code>caregiverIds</code> / <code>patientIds</code> (the rules require them to be empty at creation).</li>
+  <li><b>Biometric login</b> <span class="pill warn">Next step</span>: after the first successful native login, the full design offers <b>"Use fingerprint next time?"</b>, and Yes stores credentials via <code>native/biometric.js</code>.</li>
+  <li><b>App lock</b> <span class="pill">Prototype</span>: with the lock on, returning to the app after 2 minutes in the background shows the fingerprint prompt before any data is visible. The full design's Unlock page (app logo, auto-triggered "Unlock with fingerprint" button, "Use password" fallback) is a next step.</li>
+</ul>
+
+<h2>7.3 Today (patient home)</h2>
+<div class="wire">
+<div>
+<pre class="diagram">┌──────────────────────────────────────┐
+│ Sat, 28 Nov     ○ 2 of 4   ! Offline │
+│ Good morning, Ramesh                 │
+├──────────────────────────────────────┤
+│ » NEXT: Glycomet 500 · 1:15 PM       │
+│    in 42 min                         │
+├──────────────────────────────────────┤
+│ * MORNING                            │
+│ ● Telma 40            8:00 AM        │
+│   40 mg · telmisartan                │
+│   ✓ Taken at 8:05 AM      [ Undo ]   │
+│ ● Glycomet 500        8:15 AM        │
+│   500 mg · metformin · after food    │
+│   ✓ Taken at 8:20 AM                 │
+├──────────────────────────────────────┤
+│ * AFTERNOON                          │
+│ ● Glycomet 500        1:15 PM        │
+│   after food            Pending      │
+│ ┌──────────────────┐ ┌─────────────┐ │
+│ │    ✓  TAKEN      │ │   Skip      │ │
+│ └──────────────────┘ └─────────────┘ │
+├──────────────────────────────────────┤
+│ Today    Meds    (MIC)    Profile    │
+└──────────────────────────────────────┘</pre>
+<div class="cap">Wireframe: Today screen (patient). Next-dose line and tab set: verify against the build.</div>
+</div>
+</div>
+<ul>
+  <li><b>Header</b> <span class="pill">Prototype</span>: date, greeting, <b>progress</b> (taken ÷ due so far) and an offline badge when offline. Full design: a ProgressRing <span class="pill danger">Verify</span>.</li>
+  <li><b>NextDoseBanner</b> <span class="pill danger">Verify</span>: the next pending dose with a countdown (full design; not named in the M3 card).</li>
+  <li><b>Timeline</b> grouped into <b>Morning / Afternoon / Evening / Night</b>. Word labels help people who find clock times hard to scan.</li>
+  <li><b>DoseCard</b> shows a pill-colour dot, the brand name (large), strength + generic (small), the meal relation ("after food"), the time and the status.
+    <ul>
+      <li><b>Pending or overdue</b>: <b>Taken</b> (primary, 56 px tall) and <b>Skip</b> (secondary). Skip opens a sheet asking for a reason: felt unwell / out of stock / other.</li>
+      <li><b>Taken</b>: a ✓ with the time taken, plus <b>Undo</b> for 5 minutes (a safety net for a mistaken tap).</li>
+      <li><b>Skipped</b> and <b>Missed</b>: shown with icon + word + colour, never colour alone.</li>
+    </ul>
+  </li>
+  <li><b>Taken</b> calls the single shared <code>markDose()</code>: one batched write of <code>status: 'taken'</code>, <code>takenAt: serverTimestamp()</code>, <code>source: 'tap'</code> and <code>increment(-dosePerIntake)</code> on the medicine's <code>stockCount</code>. It then cancels that dose's scheduled reminder (through the native wrapper) and runs the <b>refill check</b>: if stock is at or below the threshold, the client writes a refill alert that the caregiver sees. Follow-up ("Did you take it?") and snooze notifications are next steps. The same <code>markDose()</code> runs when the user taps Taken on a notification.</li>
+  <li>A <b>"Reminders are off. Tap to enable"</b> banner when notification permission is denied <span class="pill danger">Verify</span>. It is in the full design; M6 only requires the permission check.</li>
+  <li><b>Empty state</b>: "No medicines yet. Tap the mic and tell me what you take."</li>
+</ul>
+
+<h2>7.4 Meds list</h2>
+<p><span class="pill">Prototype</span> Each row shows a colour dot, the brand, a schedule summary ("8:30 AM, 8:15 PM · after food"), stock with days left, and a <b>low-stock chip</b> when stock is at or below the refill threshold. A button opens the add form. Each row has <b>Delete</b> (biometric lock + confirmation). <b>Edit is a next step</b>: in the prototype, a change means deleting and re-adding the medicine.</p>
+
+<h2>7.5 MedForm (add medicine) <span class="pill">Prototype</span></h2>
+<div class="wire">
+<div>
+<pre class="diagram">┌──────────────────────────────────────┐
+│ Add medicine                         │
+│ Medicine name                        │
+│ [ telm|                            ] │
+│  ┌──────────────────────────────────┐│
+│  │ Telma 40  · telmisartan 40 mg     │
+│  │ Telma 80  · telmisartan 80 mg     │
+│  │ Telma-H   · telmisartan + HCTZ    │
+│  └──────────────────────────────────┘│
+│ How often                            │
+│ [Once][Twice][Thrice][Bedtime][Custom│
+│ With food                            │
+│ [ Before ][ After ][ Any ]           │
+│ Times   8:15 AM ~    8:15 PM ~       │
+│ Dose per intake   [ – ]  1  [ + ]    │
+│ Stock  [–] 30 [+]   Refill at [–] 5 [│
+│ Start  28 Nov   End  (optional)      │
+│ Colour  ● ● ● ● ● ●                  │
+│ Notes  [                           ] │
+│ ┌──────────────────────────────────┐ │
+│ │              SAVE                 ││
+│ └──────────────────────────────────┘ │
+└──────────────────────────────────────┘</pre>
+<div class="cap">Wireframe: MedForm with DrugAutocomplete open</div>
+</div>
+</div>
+
+<h3>DrugAutocomplete</h3>
+<ul>
+  <li><b>Debounced by 250 ms</b>: it waits until the user stops typing for a quarter second before searching, so we don't send a request per keystroke.</li>
+  <li><b>Online</b>: calls <code>GET /api/drugs/search?q=…</code>. The server fuzzy-matches brand names, generics and synonyms with a tolerance that forgives typos and voice errors ("glyco met").</li>
+  <li><b>Offline</b>: falls back to Fuse.js over a bundled list. In the prototype that list is the seed set of about 40 common Indian brands, marked <code>SEED</code> (M3); the full design has about 150 curated by the data team.</li>
+  <li>Selecting a result pre-fills generics, strength, form and the default meal relation.</li>
+</ul>
+
+<h3>The rest of the form</h3>
+<ul>
+  <li><b>Frequency</b> as segmented buttons: Once / Twice / Thrice / Bedtime / Custom. <b>Meal relation</b>: Before / After / Any.</li>
+  <li><b>Times</b> are filled automatically by <code>buildSchedule</code> from <code>@ms/shared</code>, using the profile's meal times (before food = 30 min before the meal, after food = 15 min after). They stay editable. This is the same function the AI agent's <code>build_schedule</code> tool calls, so manual and AI schedules agree.</li>
+  <li><b>Steppers</b> (– / +) for dose per intake, stock count and refill threshold (default 5). Steppers avoid tiny number keyboards. Stepper and Segmented are not in the M2 kit list, so the exact controls depend on the build <span class="pill danger">Verify</span>.</li>
+  <li>Start date, optional end date, <b>pill colour</b> (6 swatches, used as the dot everywhere), and notes (up to 200 characters).</li>
+  <li><b>Validation</b>: <code>medicationSchema.safeParse</code> from <code>@ms/shared</code>; errors appear inline under each field.</li>
+</ul>
+
+<h3>What happens on Save</h3>
+<div class="flow">
+  <div class="step"><b>1. Write medication</b><code>users/{uid}/medications/{medId}</code></div>
+  <div class="arrow">→</div>
+  <div class="step"><b>2. Generate doses</b><code>generateDoseEvents</code> for 7 days</div>
+  <div class="arrow">→</div>
+  <div class="step"><b>3. Batched setDoc</b>All dose events, deterministic IDs. Works offline.</div>
+  <div class="arrow">→</div>
+  <div class="step"><b>4. Interaction check</b><code>POST /api/interactions/check</code> with all active generics</div>
+  <div class="arrow">→</div>
+  <div class="step"><b>5. Warn if needed</b>Severity ≥ moderate: warning sheet + <code>interaction</code> alert</div>
+</div>
+<p>The warning sheet <b>does not block</b> the save: the medicine was prescribed by a doctor, and our job is to flag, not to forbid. The wording always ends with "Please confirm with your doctor or pharmacist." Offline, the interaction check is skipped. Retrying it automatically when back online is in the full design; check whether the prototype does it.</p>
+
+<h3>Delete <span class="pill">Prototype</span> and edit <span class="pill warn">Next step</span></h3>
+<ul>
+  <li><b>Delete</b> goes through the <b>caregiver lock</b>: <code>requireUnlock()</code> from <code>native/biometric.js</code> (fingerprint or device PIN; a no-op on web). Then a confirmation sheet, then a <b>soft delete</b> (<code>active: false</code>) so history stays intact, plus deletion of future pending dose events (PLAN design; check the build does a soft delete <span class="pill danger">Verify</span>).</li>
+  <li><b>Edit</b> (next step): would also go through the lock, delete future pending dose events for that medicine and regenerate them.</li>
+</ul>
+
+<h2>7.6 Assistant</h2>
+<div class="wire">
+<div>
+<pre class="diagram">┌──────────────────────────────────────┐
+│           ( mic )  Tap and speak     │
+│        pulsing ring while listening  │
+│ ┌──────────────────────────────────┐ │
+│ │ I take Telma 40 for BP and        ││
+│ │ Glycomet 500 for diabetes and     ││
+│ │ Ecosprin 75. Make a schedule.     ││
+│ └──────────────────────────────────┘ │
+│        (always editable)   [ Send ]  │
+│ [Make a schedule] [Tonight?] [Safe?] │
+└──────────────────────────────────────┘</pre>
+<div class="cap">Input state</div>
+</div>
+<div>
+<pre class="diagram">┌──────────────────────────────────────┐
+│ Your plan (3 medicines)              │
+│ Telma 40      8:00 AM         [Why?] │
+│ Glycomet 500  8:15 AM, 8:15 PM [Why?]│
+│ Ecosprin 75   8:15 PM         [Why?] │
+│ Reminders: 42 over 7 days            │
+│ ! MODERATE  aspirin + telmisartan    │
+│   Source: DDInter 2.0         [Why?] │
+│   Please confirm with your doctor    │
+│   or pharmacist.                     │
+│ Precautions: take Glycomet after food│
+│ ┌──────────────────────────────────┐ │
+│ │   ✓ APPROVE & SET REMINDERS       ││
+│ └──────────────────────────────────┘ │
+│              Reject                  │
+└──────────────────────────────────────┘</pre>
+<div class="cap">ProposalCard (kind: schedule)</div>
+</div>
+</div>
+<ul>
+  <li><b>MicButton</b>: a large button with a pulsing state while listening. It calls <code>native/voice.js</code> <code>listen({ locale })</code>, which uses the native speech plugin on Android and the browser's Web Speech API on desktop Chrome (mic hidden if unsupported). The prototype is English only (en-IN); hi-IN is the next step. <b>Fallback</b>: the text box is always editable, so the Gboard keyboard's own mic button works even if the speech plugin is cut under the slip rule.</li>
+  <li><b>Always-editable text box</b>: the transcript lands in the box, and the user can fix misheard words before sending. This is part of the trust-and-control story: the user always sees and controls what is sent.</li>
+  <li><b>Suggestion chips</b>: "Make a schedule for my medicines", "What do I take tonight?", "Check if my medicines are safe together".</li>
+  <li><b>Send</b> → <code>POST /api/agent/propose</code> with the goal and locale (<code>en</code> in the prototype) → a <b>loading card</b> with a reassuring label ("Checking your medicines… 3 steps").</li>
+  <li><b>ProposalCard</b> renders by <code>kind</code>:
+    <ul>
+      <li><code>schedule</code>: summary, medications table, schedule table, reminder count, warnings colour-coded by severity (each with its DDInter source), and precautions.</li>
+      <li><code>answer</code>: the answer text plus any warnings.</li>
+    </ul>
+  </li>
+  <li><b>Why?</b> on every row opens a <b>WhySheet</b> with the tool-backed reason from the proposal's <code>reasons</code> list.</li>
+  <li><b>Approve &amp; set reminders</b> (primary): <code>requireUnlock()</code> first if the lock is on (second on the slip-rule cut list), then <code>POST /api/agent/proposals/:id/approve</code>, then a toast ("3 medicines added, 42 reminders set") and navigation to Today. Reminders sync automatically because the dose-events listener sees the new documents.</li>
+  <li><b>Reject</b> is always available and calls the reject endpoint.</li>
+  <li><b>Emergency</b>: if the server detects an emergency phrase ("chest pain", "took double"; the server patterns also cover Hindi), it skips the AI and the screen shows a full-width red card "Call 108 / your doctor now" with a <code>tel:108</code> button.</li>
+  <li><b>Errors never dead-end</b>: any agent failure shows an "Add manually instead" button that opens MedForm (PLAN §7.10; not named in the M5 card <span class="pill danger">Verify</span>).</li>
+  <li><b>Offline</b>: the assistant is disabled with "The assistant needs internet. You can still add medicines manually." (PLAN §7.8 <span class="pill danger">Verify</span>)</li>
+</ul>
+
+<h2>7.7 History <span class="pill warn">Next step</span></h2>
+<div class="callout warn"><span class="label">Not in the prototype</span><p>There is no patient History screen in the 10 PM build. The 7-day adherence bars appear in the caregiver's patient detail (M7), and they are the <b>first</b> item on the slip-rule cut list. The design below is the next step.</p></div>
+<ul>
+  <li>A <b>Recharts</b> bar chart: taken / missed / skipped per day for the last 7 days (<code>AdherenceChart</code>).</li>
+  <li>An <b>adherence percentage</b> (taken ÷ doses due).</li>
+  <li>A list of missed doses with <b>filter chips</b>: All / Missed / Skipped.</li>
+  <li>The component takes a <code>uid</code> prop, so the caregiver's patient-detail History tab reuses it unchanged.</li>
+</ul>
+
+<h2>7.8 Profile</h2>
+<table class="compact">
+  <thead><tr><th style="width:22%">Section</th><th>Contents</th></tr></thead>
+  <tbody>
+    <tr><td class="k">Me <span class="pill">Prototype</span></td><td>Name, age, meal times (they anchor the schedule). Next steps: a language switch, and putting meal-time changes behind the caregiver lock.</td></tr>
+    <tr><td class="k">Display <span class="pill">Prototype</span></td><td>Theme: System / Light / Dark. Large text on/off.</td></tr>
+    <tr><td class="k">Security <span class="pill">Prototype</span></td><td>Biometric lock toggle (native only; hidden on web).</td></tr>
+    <tr><td class="k">Caregivers <span class="pill">Prototype</span></td><td><b>Invite caregiver</b> calls <code>POST /api/caregiver/invite</code> and shows a 6-digit code with a 10-minute countdown. Disabled offline. Next steps: the QR version of the code, the linked-caregivers list and unlink.</td></tr>
+    <tr><td class="k">About <span class="pill danger">Verify</span></td><td>App version, DDInter attribution (CC BY-NC-SA 4.0), the disclaimer ("MediSaathi helps you remember your medicines. It does not give medical advice…"). The attribution and disclaimer are definitely in the README (M8); check whether the app shows an About block.</td></tr>
+    <tr><td class="k">Logout <span class="pill">Prototype</span></td><td>Signs out. Full design: also clears the Keystore credentials (biometric login) and removes the push token (FCM), both next steps; cancelling scheduled notifications on logout <span class="pill danger">Verify</span>.</td></tr>
+  </tbody>
+</table>
+<p>Settings save to <code>users/{uid}</code> and to device preferences, so they persist across reloads (M2 verify: "refresh keeps session; dark + large text work").</p>
+
+<!-- ======================= 8. CAREGIVER SCREENS ======================= -->
+<h1 class="nobreak" id="screens-caregiver">8. Caregiver screens</h1>
+
+<p>The caregiver experience is the "dashboards rendered via web" part of the brief. It is <b>read-mostly</b>: a caregiver can see everything about linked patients and acknowledge alerts, but cannot edit medicines. The UI has no edit controls, and Firestore rules enforce it (a caregiver may only change <code>acknowledged</code> and <code>acknowledgedBy</code> on alerts).</p>
+
+<h2>8.1 Dashboard (<code>/c/dashboard</code>) <span class="pill">Prototype</span></h2>
+<div class="wire">
+<div>
+<pre class="diagram">┌────────────┬──────────────────────────────────────────────────────────────────┐
+│ MediSaathi │  Patients   [ All | Needs attention ]   Search: [ name ]         │
+│            ├──────────────────────────────────────────────────────────────────┤
+│ > Dashboard│  ┌─────────────────────────────┐  ┌─────────────────────────────┐│
+│   Link     │  │ Ramesh, 72        (!) 2     │  │ Kamala, 68                  ││
+│   patient  │  │ Today: 3 of 4 taken         │  │ Today: 2 of 2 taken  ✓      ││
+│   Profile  │  │ Next: Telma 40 · 8:00 PM    │  │ Next: Thyronorm · 7:00 AM   ││
+│            │  │ ! Low stock: Glycomet 500   │  │                             ││
+│            │  └─────────────────────────────┘  └─────────────────────────────┘│
+└────────────┴──────────────────────────────────────────────────────────────────┘
+ Browser tab title:  (2) MediSaathi</pre>
+<div class="cap">Wireframe: caregiver dashboard (desktop), full design. The second patient is illustrative; the filter, search and tab-title count are next steps.</div>
+</div>
+</div>
+<ul>
+  <li><b>PatientCard</b> <span class="pill">Prototype</span> (live, from listeners): name, today's adherence ("3 of 4 taken"), the next dose, a red badge with the count of unacknowledged alerts, and a low-stock chip.</li>
+  <li><b>Filter</b> (All / Needs attention) and <b>search</b> by name <span class="pill warn">Next step</span>: not in the M7 card; build only if time allows.</li>
+  <li>The <b>browser tab title</b> showing the unread alert count <span class="pill warn">Next step</span> is designed so a caregiver with the tab in the background still notices. <b>There is no push in the prototype</b>: FCM was cut. The signal is the live red alert badge on the dashboard, plus the alert in patient detail. Push to the caregiver's phone (FCM) and web push are next steps.</li>
+  <li>When the patient marks a dose on their phone, the card updates within seconds, without a refresh. That is a strong live-demo moment.</li>
+</ul>
+
+<h2>8.2 Patient detail (<code>/c/patients/:uid</code>) <span class="pill">Prototype</span></h2>
+<table class="compact">
+  <thead><tr><th style="width:18%">Tab</th><th>Contents</th></tr></thead>
+  <tbody>
+    <tr><td class="k">Today</td><td>The same timeline the patient sees, reusing the Today components, read-only (no Taken / Skip buttons).</td></tr>
+    <tr><td class="k">Medicines</td><td>Read-only table: brand, generics, strength, schedule, stock.</td></tr>
+    <tr><td class="k">7-day bars</td><td>Taken / missed / skipped per day for the last 7 days, using the patient's uid. First on the slip-rule cut list. Recharts or simple bars <span class="pill danger">Verify</span>. The full design's History tab adds a table and filter chips (next step).</td></tr>
+    <tr><td class="k">Alerts</td><td>Missed-dose, refill and interaction alerts, newest first, each with <b>Acknowledge</b>. Acknowledging writes only <code>acknowledged</code> and <code>acknowledgedBy</code>. Missed-dose alerts come from the server's in-process check (every 60 s, 30-minute grace), so a missed dose turns into a red alert within about a minute of the grace period ending.</td></tr>
+  </tbody>
+</table>
+
+<h2>8.3 Link patient (<code>/c/link</code>) <span class="pill">Prototype</span></h2>
+<div class="flow">
+  <div class="step"><b>Patient</b>Profile → Invite caregiver → 6-digit code with countdown (10 min)</div>
+  <div class="arrow">→</div>
+  <div class="step"><b>Caregiver</b>Enters the code on <code>/c/link</code></div>
+  <div class="arrow">→</div>
+  <div class="step"><b>Server</b><code>POST /api/caregiver/link</code> (transaction updating both user docs)</div>
+  <div class="arrow">→</div>
+  <div class="step"><b>Result</b>Success message, redirect to dashboard; the new card appears live</div>
+</div>
+<p>Linking goes through the server because it updates <b>two</b> users' documents (<code>caregiverIds</code> on the patient and <code>patientIds</code> on the caregiver). Firestore rules forbid users from changing these fields themselves.</p>
+
+<!-- ======================= 9. KIT ======================= -->
+<h1 class="nobreak" id="kit">9. Component kit and layouts</h1>
+
+<p>The kit is a small set of components that already follow the elderly-first rules. Screens are assembled from them, so the rules hold everywhere without being re-implemented per screen. <b>Prototype (M2):</b> Button, BigButton, Card, Field, Toggle, Sheet, Toaster, OfflineBanner, EmptyState, Spinner, plus PatientLayout and CaregiverLayout. Other rows below are from the full design and may still be built inside features <span class="pill danger">Verify</span>. The <code>/dev/kit</code> gallery page is a next step.</p>
+
+<table class="compact">
+  <thead><tr><th style="width:20%">Component</th><th>Purpose and key behaviour</th></tr></thead>
+  <tbody>
+    <tr><td class="k">Button <span class="pill">Prototype</span></td><td>Standard button. At least 48 px tall, icon + text, visible focus outline, accessible name.</td></tr>
+    <tr><td class="k">BigButton <span class="pill">Prototype</span></td><td>The one primary action per screen. 56 px tall, full width (Taken, Save, Approve).</td></tr>
+    <tr><td class="k">Card <span class="pill">Prototype</span></td><td>Surface container using the <code>surface</code> token; used by DoseCard, PatientCard, ProposalCard.</td></tr>
+    <tr><td class="k">Field <span class="pill">Prototype</span></td><td>Label + input + inline error (from zod) + optional help text. Label always visible, never placeholder-only.</td></tr>
+    <tr><td class="k">Toggle <span class="pill">Prototype</span></td><td>On/off switch with a text label (theme-independent, never colour-only).</td></tr>
+    <tr><td class="k">Segmented <span class="pill danger">Verify</span></td><td>A row of large exclusive choices (frequency, meal relation, theme, filters).</td></tr>
+    <tr><td class="k">Stepper <span class="pill danger">Verify</span></td><td>– / value / + for counts. Avoids small numeric keyboards and typing mistakes.</td></tr>
+    <tr><td class="k">Sheet <span class="pill">Prototype</span></td><td>Modal bottom sheet: skip reason, interaction warning, WhySheet, delete confirmation.</td></tr>
+    <tr><td class="k">Toaster <span class="pill">Prototype</span></td><td>Toast messages from <code>store/ui.js</code> (success and failure feedback).</td></tr>
+    <tr><td class="k">OfflineBanner <span class="pill">Prototype</span></td><td>Persistent banner while offline, driven by <code>useOnline</code>.</td></tr>
+    <tr><td class="k">EmptyState <span class="pill">Prototype</span></td><td>Friendly message + next step when a list is empty.</td></tr>
+    <tr><td class="k">Spinner <span class="pill">Prototype</span></td><td>Loading indicator, always with a reassuring text label.</td></tr>
+    <tr><td class="k">SeverityBadge <span class="pill danger">Verify</span></td><td>Interaction severity as <b>icon + word + colour</b>: major, moderate, minor, unknown.</td></tr>
+    <tr><td class="k">MedPill <span class="pill danger">Verify</span></td><td>Colour dot + brand name, used in lists and cards.</td></tr>
+    <tr><td class="k">PatientLayout <span class="pill">Prototype</span></td><td>Bottom tab bar with the large centre Assistant button.</td></tr>
+    <tr><td class="k">CaregiverLayout <span class="pill">Prototype</span></td><td>Left sidebar, collapses to a top bar under 768 px.</td></tr>
+    <tr><td class="k">ErrorBoundary <span class="pill danger">Verify</span></td><td>Catches render crashes; shows a friendly fallback and a <b>Reload</b> button instead of a blank screen.</td></tr>
+  </tbody>
+</table>
+
+<p>Feature-level components in the prototype: <code>DoseCard</code>, <code>DrugAutocomplete</code>, <code>MedForm</code>, <code>MicButton</code>, <code>ProposalCard</code>, <code>WhySheet</code>, <code>PatientCard</code>, the invite code with countdown, and the 7-day bars. From the full design, check the build for: <code>NextDoseBanner</code>, <code>ProgressRing</code>, <code>AdherenceChart</code> (as a reusable component), <code>AlertList</code>.</p>
+
+<!-- ======================= 10. UX ======================= -->
+<h1 id="ux">10. Elderly-first UX and accessibility</h1>
+
+<p>Our primary user is around 70 years old, may have weaker eyesight, less steady hands and less experience with apps. These rules (PLAN §7.6) apply to every screen.</p>
+
+<table>
+  <thead><tr><th style="width:32%">Rule</th><th>Why</th></tr></thead>
+  <tbody>
+    <tr><td><b>Base font 18 px</b> (browsers default to 16 px)</td><td>Easier reading with age-related long-sightedness (presbyopia).</td></tr>
+    <tr><td><b>Large-text mode: root font 22 px</b>; every size in <code>rem</code></td><td>One switch scales the whole layout proportionally: text, padding, buttons. Nothing is hard-coded in px, so nothing is left behind.</td></tr>
+    <tr><td><b>Touch targets ≥ 48 × 48 px; primary actions 56 px tall</b></td><td>48 px is the common platform guideline minimum (Android's 48dp). We go larger for the main action because of reduced fine motor control.</td></tr>
+    <tr><td><b>WCAG AA contrast in both themes</b></td><td>AA means at least 4.5:1 contrast for normal text. The theme tokens are chosen for it; the prototype is checked by eye on each screen in light and dark. A formal contrast audit is a next step.</td></tr>
+    <tr><td><b>Never colour alone</b>: icon + word + colour</td><td>Colour-blindness and low vision. "⚠ MODERATE" is readable even in greyscale.</td></tr>
+    <tr><td><b>One primary action per screen</b></td><td>Reduces decisions. On Today, the obvious thing is "Taken".</td></tr>
+    <tr><td><b>No swipe-only gestures</b></td><td>Hidden gestures are hard to discover and hard to perform with shaky hands. Every action is a visible button.</td></tr>
+    <tr><td><b>Confirmation sheet for anything destructive</b></td><td>Prevents accidental deletes. Plus Undo (5 min) on Taken, and the biometric lock before delete and approve.</td></tr>
+    <tr><td><b>12-hour times with AM/PM + a word label</b> ("Morning")</td><td>12-hour format is the norm in India; word labels help scanning.</td></tr>
+    <tr><td><b>Plain words</b>: "Medicine", "Missed"</td><td>No jargon such as "medication entity" or "non-adherent".</td></tr>
+    <tr><td><b>Icons always with text</b>; loading states with a reassuring label</td><td>Icons alone are ambiguous; silent spinners feel like the app froze.</td></tr>
+    <tr><td><b>Every button has an accessible name</b> (<code>aria-label</code>); visible focus outlines</td><td>Screen readers (TalkBack) can announce buttons; keyboard users can see where they are.</td></tr>
+  </tbody>
+</table>
+
+<h2>Other choices that support older users</h2>
+<ul>
+  <li><b>Voice first</b>: the biggest button in the tab bar is the mic. Speaking is easier than typing medicine names.</li>
+  <li><b>Editable transcript</b>: misrecognitions are easy to fix.</li>
+  <li><b>Hindi</b> alongside English, with hi-IN voice: designed as the next step (the prototype is English only).</li>
+  <li><b>Undo</b> instead of "Are you sure?" for frequent actions (Taken), confirmations only for rare destructive ones.</li>
+  <li><b>Meal-based scheduling</b>: "after breakfast" maps to the user's own meal times rather than asking them to pick clock times.</li>
+  <li><b>Pill colours</b> chosen by the user help match the screen to the real tablet strip.</li>
+</ul>
+
+<div class="callout warn">
+  <span class="label">Be honest if asked</span>
+  <p>We have not run a usability study with elderly users; the prototype was built in about 8 hours. Our evidence is: established guidelines (WCAG AA, 48 px targets) built into the component kit, a UX + safety team member who sketched screens to these rules, and a visual check on a real phone in large-text + dark mode. A formal per-screen accessibility audit and a study with real users are next steps.</p>
+</div>
+
+<!-- ======================= 11. THEME ======================= -->
+<h1 class="nobreak" id="theme">11. Theming: light, dark, large text</h1>
+
+<h2>Design tokens as CSS variables</h2>
+<p>Colours are defined once as CSS variables on <code>:root</code> (light) and redefined under <code>.dark</code>. Tailwind maps them to theme tokens, so components write <code>bg-surface</code> or <code>text-muted</code>, never a hex code. Switching theme means switching one class.</p>
+<pre><code>/* client/src/index.css (sketch; exact colours set in M1) */
+@import "tailwindcss";
+@custom-variant dark (&amp;:where(.dark, .dark *));
+
+:root {
+  --color-bg: …;  --color-surface: …;  --color-text: …;  --color-muted: …;
+  --color-primary: …;  --color-danger: …;  --color-warning: …;  --color-success: …;
+  font-size: 18px;                        /* base */
+}
+.dark {
+  --color-bg: …;  --color-surface: …;  --color-text: …;  /* same names, dark values */
+}
+:root.large-text { font-size: 22px; }     /* everything in rem scales */</code></pre>
+<p class="small muted">Token names: background, surface, text, muted, primary, danger, warning, success (PLAN §7.7). The teal <code>#0F766E</code> is already used as the notification icon colour.</p>
+
+<h2>Why the <code>@custom-variant</code> line?</h2>
+<p>Tailwind v4 defaults to following the operating system's dark setting through a media query. We want the user to choose (System / Light / Dark), so we tell Tailwind that <code>dark:</code> styles apply whenever an ancestor has the <code>dark</code> class. <code>:where()</code> keeps specificity low so overrides stay simple.</p>
+
+<h2>How the theme is applied</h2>
+<div class="flow">
+  <div class="step"><b>Boot</b><code>main.jsx</code> reads the saved theme from <code>native/prefs.js</code></div>
+  <div class="arrow">→</div>
+  <div class="step"><b>Resolve</b>light / dark directly; <code>system</code> uses <code>matchMedia('(prefers-color-scheme: dark)')</code></div>
+  <div class="arrow">→</div>
+  <div class="step"><b>Apply</b><code>document.documentElement.classList.toggle('dark', isDark)</code></div>
+  <div class="arrow">→</div>
+  <div class="step"><b>Follow</b>In <code>system</code> mode, listen to the media query's change event</div>
+  <div class="arrow">→</div>
+  <div class="step"><b>Native</b>Android status bar colour updated via <code>@capacitor/status-bar</code></div>
+</div>
+<p>Applying the theme at boot, before React renders, avoids a white flash in dark mode. Large text works the same way: a class on <code>&lt;html&gt;</code> changes the root font size.</p>
+
+<!-- ======================= 12. I18N ======================= -->
+<h1 class="nobreak" id="i18n">12. Language: English-only prototype, Hindi designed as the next step</h1>
+
+<div class="callout warn">
+  <span class="label">Prototype rule (CLAUDE.md §3)</span>
+  <p>"i18n/Hindi is cut. Use plain English strings in JSX (keep them short and simple)." The prototype UI, voice input (en-IN) and the assistant's replies are in English. Hindi was the first item on the original cut list, and the 10 PM deadline cut it outright.</p>
+</div>
+
+<h2>What the prototype keeps that makes Hindi cheap to add</h2>
+<ul>
+  <li><b>Short, plain strings.</b> They are easy to move into translation keys later.</li>
+  <li><b>The server is already bilingual.</b> PLAN §10.5's safety guards include the Hindi doctor suffix ("कृपया अपने डॉक्टर या फार्मासिस्ट से पुष्टि करें।"), Hindi forbidden-phrase patterns and Hindi emergency phrases ("बेहोश", "सीने में दर्द"). M5 builds all §10.5 guards, so a Hindi emergency message is caught even though the UI is English.</li>
+  <li><b>The API already carries a locale.</b> <code>POST /api/agent/propose</code> takes <code>locale: 'en' | 'hi'</code> (the <code>goalSchema</code> in <code>@ms/shared</code>); the prototype sends <code>'en'</code>.</li>
+  <li><b>Voice takes a locale.</b> <code>listen({ locale })</code> maps <code>'hi'</code> to <code>hi-IN</code>.</li>
+</ul>
+
+<h2>The designed next step <span class="pill warn">Next step</span></h2>
+<ul>
+  <li><b>Setup</b>: <code>i18n/index.js</code> initialises i18next with <code>en.json</code> and <code>hi.json</code>; react-i18next provides <code>useTranslation()</code> and <code>t('key')</code>.</li>
+  <li><b>Rule</b>: every user-visible string goes through <code>t()</code>, with keys in <b>both</b> files. A grep for hard-coded JSX strings finds what still needs moving.</li>
+  <li><b>Translations</b>: from the UX member (or a careful draft marked for review by native speakers). Success test: switching to Hindi leaves no English UI strings except brand names.</li>
+  <li><b>Switching language</b>: from onboarding step 1 or Profile. It calls <code>i18n.changeLanguage()</code> and saves <code>language</code> to the profile.</li>
+  <li><b>The locale flows into native and AI features</b>: voice uses <code>hi-IN</code>; the assistant sends <code>locale: 'hi'</code>, replies in Hindi, and the server appends the Hindi suffix.</li>
+  <li><b>App name</b>: the i18n key <code>app.title</code> (plus <code>appName</code> in <code>capacitor.config.json</code>) renames the app.</li>
+  <li><b>Fonts</b>: Devanagari needs a font that covers it. Check on the test phone that Hindi renders without clipping in large-text mode.</li>
+</ul>
+
+<div class="callout say">
+  <span class="label">Say this</span>
+  <p>"Hindi is our first next step. The safety layer already understands Hindi emergencies and adds the Hindi doctor warning; the UI just needs its strings moved into translation files."</p>
+</div>
+
+<!-- ======================= 13. OFFLINE ======================= -->
+<h1 class="nobreak" id="offline">13. Offline behaviour</h1>
+
+<p>Offline support is a must-have in the brief, and it matters for real users: elderly patients in India often have patchy mobile data. Our principle: <b>reminders and taking medicine never depend on the network.</b></p>
+
+<table>
+  <thead><tr><th style="width:30%">Action</th><th>Offline behaviour</th></tr></thead>
+  <tbody>
+    <tr><td>View Today / Meds (and caregiver views)</td><td>Served from the Firestore cache. A "showing saved data" hint appears when <code>fromCache</code> is true.</td></tr>
+    <tr><td>Mark Taken / Skip</td><td>Queued write; the UI updates instantly; syncs on reconnect.</td></tr>
+    <tr><td>Add medicine manually</td><td>Works. Doses are generated on the device. The interaction check is skipped (automatic retry on reconnect is in the full design; verify).</td></tr>
+    <tr><td>Reminders</td><td>Unaffected: they are scheduled on the device as local notifications. The <b>Taken</b> button on the notification also works offline (demo step 3).</td></tr>
+    <tr><td>Assistant</td><td>Disabled with: "The assistant needs internet. You can still add medicines manually."</td></tr>
+    <tr><td>Invite caregiver</td><td>Disabled (needs the server).</td></tr>
+    <tr><td>Delete medicine</td><td>Works (Firestore write, queued); still asks for the biometric lock.</td></tr>
+    <tr><td>Drug search</td><td>Falls back to Fuse.js over the bundled seed list (~40 brands).</td></tr>
+  </tbody>
+</table>
+
+<h2>How the UI knows it's offline</h2>
+<ul>
+  <li><b>OfflineBanner</b> is driven by <code>useOnline</code>: <code>@capacitor/network</code> on native, <code>navigator.onLine</code> on web. It sets <code>ui.online</code>.</li>
+  <li>Data hooks expose <b><code>fromCache</code></b>, so a screen can show that data may be stale even if the device thinks it's online (for example, a weak connection).</li>
+  <li>Late sync is handled: if the server's missed-dose check (every 60 s) marked a dose missed and the patient's offline "Taken" arrives later, the rules allow <code>missed → taken</code>, and the dashboard shows the dose as taken (late).</li>
+</ul>
+
+<!-- ======================= 14. API ======================= -->
+<h1 class="nobreak" id="api">14. API client and error handling</h1>
+
+<h2><code>lib/api.js</code></h2>
+<pre><code>api(path, { method, body, timeoutMs = 20000 })
+  // 1. base URL from VITE_API_BASE_URL
+  // 2. header  Authorization: Bearer &lt;await auth.currentUser.getIdToken()&gt;
+  // 3. AbortController cancels the request after timeoutMs
+  // 4. JSON in, JSON out; non-2xx → error mapped to an i18n key</code></pre>
+<p>The client only calls the API for things it must not do itself: drug search, interaction check, the AI agent (propose / approve / reject) and caregiver invite / link. Everything else goes straight to Firestore. In the prototype the API runs on the lead's laptop: the laptop dashboard calls <code>localhost:8080</code> and the phone calls it through the cloudflared tunnel URL.</p>
+<div class="callout warn"><span class="label">Known follow-up (CLAUDE.md §8)</span><p>The default timeout is 20 s, but the agent may run for up to 25 s. The assistant call should pass a longer <code>timeoutMs</code> (for example 35 s), or a slow agent run will show "Server busy" even though the server succeeds.</p></div>
+
+<table class="compact">
+  <thead><tr><th style="width:26%">Failure</th><th>What the user sees</th></tr></thead>
+  <tbody>
+    <tr><td>401 Unauthorised</td><td>Asked to log in again (token expired or revoked).</td></tr>
+    <tr><td>429 Too many requests</td><td>"Too many requests, wait a moment." (global 120/min per IP; agent limit 10/min per user in the design).</td></tr>
+    <tr><td>5xx or timeout</td><td>"Server busy, try again."</td></tr>
+    <tr><td>Offline</td><td>The offline message.</td></tr>
+    <tr><td>400 VALIDATION</td><td>Shouldn't happen, because the client validates with the same zod schemas first; shown as a generic error if it does.</td></tr>
+  </tbody>
+</table>
+
+<h2>Error handling layers</h2>
+<ol>
+  <li><b>Inline field errors</b> from <code>medicationSchema.safeParse</code>, before anything is saved.</li>
+  <li><b>Toasts</b> for success ("3 medicines added, 42 reminders set") and failure.</li>
+  <li><b>No dead ends</b>: agent failures always offer "Add manually instead".</li>
+  <li><b>ErrorBoundary</b> at the top of the tree: a friendly fallback with a Reload button if a component crashes.</li>
+</ol>
+<div class="callout info">
+  <span class="label">Security note for the frontend</span>
+  <p>The ID token is fetched fresh from Firebase for every call (<code>getIdToken()</code> refreshes it when it is near expiry). No secrets are in the bundle: the Groq key exists only in the server's <code>.env</code>. A quick check before the demo is to grep the built <code>dist</code> for the key prefix.</p>
+</div>
+
+<!-- ======================= 15. PERF ======================= -->
+<h1 class="nobreak" id="perf">15. Performance</h1>
+<table>
+  <thead><tr><th style="width:30%">Technique</th><th>Effect</th></tr></thead>
+  <tbody>
+    <tr><td>Vite production build</td><td>Minified, tree-shaken bundle; fast builds for quick device iteration.</td></tr>
+    <tr><td>Code split per role</td><td>Patient and caregiver route trees load as separate chunks, so a patient doesn't download dashboard and chart code they never use (design; check the build splits them).</td></tr>
+    <tr><td>Small dependencies</td><td>Modular Firebase imports, Zustand (tiny), in-house toasts and kit instead of a big UI library.</td></tr>
+    <tr><td>Local bundle in the APK</td><td>On Android the app's files are served from the device, not downloaded, so startup does not depend on the network.</td></tr>
+    <tr><td>Firestore offline cache</td><td>Instant reads from IndexedDB; screens render before the server answers.</td></tr>
+    <tr><td>Optimistic UI</td><td>Taken / Skip appear immediately; no spinner on the most common action.</td></tr>
+    <tr><td>Realtime listeners</td><td>After the first load, only changed documents are sent, which keeps the dashboard cheap and fast.</td></tr>
+    <tr><td>250 ms debounce</td><td>Drug search sends a request only when typing pauses.</td></tr>
+    <tr><td>Server-side heavy lifting</td><td>Drug index search and the AI agent run on the server (agent capped at 6 steps / 25 s).</td></tr>
+  </tbody>
+</table>
+<p class="small muted">We have no measured bundle size yet (the client isn't scaffolded). Measure it after M8 with <code>npm run build -w client</code>, which prints chunk sizes, and quote the real number if asked.</p>
+
+<!-- ======================= 16. VERIFY ======================= -->
+<h1 class="nobreak" id="verify">16. Testing and verification</h1>
+<p>Pure logic (schedule builder, dose generator, IDs, schemas) lives in <code>shared/</code> and has unit tests with <code>node --test</code>; the agent guards are tested too. The frontend reuses that tested code. <b>Prototype rule:</b> there are no frontend unit tests. Each sprint ends with a quick smoke check:</p>
+<table class="compact">
+  <thead><tr><th style="width:12%">Sprint</th><th>Frontend smoke check</th></tr></thead>
+  <tbody>
+    <tr><td>M1</td><td><code>npm run build -w client</code> passes; placeholder routes render; toggling <code>dark</code> on <code>&lt;html&gt;</code> switches colours.</td></tr>
+    <tr><td>M2</td><td>Sign up as patient and as caregiver on the web; a refresh keeps the session; dark mode and large text work.</td></tr>
+    <tr><td>M3</td><td>Add Telma + Ecosprin → doses on Today → Taken works offline; the warning sheet appears for a known pair.</td></tr>
+    <tr><td>M4</td><td>The APK opens on the phone and login works through the tunnel URL.</td></tr>
+    <tr><td>M5</td><td>Real goal "Telma 40 BP, Glycomet 500, Ecosprin 75" → proposal with warning → Approve → Today updates; "chest pain" → emergency card.</td></tr>
+    <tr><td>M6</td><td>A reminder 2 min ahead fires with the app killed and in airplane mode; Taken from the notification updates Today; the unlock prompt appears on resume.</td></tr>
+    <tr><td>M7</td><td>Link in two browsers; the patient's Taken updates the caregiver card live; a past-grace dose shows a red alert.</td></tr>
+    <tr><td>M8</td><td>Both seeded demo accounts show the expected state; the full demo script runs once.</td></tr>
+  </tbody>
+</table>
+<p><b>Definition of done (prototype):</b> it works in the demo flow on the real phone and the laptop dashboard, degrades with a clear message when offline, looks right in light, dark and large-text modes, and shows no console errors. The full design's done also requires English and Hindi strings and the per-screen accessibility checklist; both are next steps.</p>
+
+<!-- ======================= 17. BUILD MAP ======================= -->
+<h1 class="nobreak" id="buildmap">17. Build map and status</h1>
+<p>The original 48-task list (T00–T47) is now the post-hackathon backlog. The prototype is built in eight timed sprints (CLAUDE.md §6, IST, 28 Nov 2026):</p>
+<table class="compact">
+  <thead><tr><th style="width:8%">Sprint</th><th style="width:13%">Time</th><th>Frontend outcome</th></tr></thead>
+  <tbody>
+    <tr><td>M1</td><td>1:50–2:40</td><td>Client scaffold: Vite + React, Tailwind v4 theme tokens + dark variant, router with placeholder screens, Zustand <code>ui</code> store, <code>@shared</code> alias.</td></tr>
+    <tr><td>M2</td><td>2:40–3:45</td><td><code>lib/firebase.js</code> (<code>persistentLocalCache</code>), session store, Login/Signup, RequireAuth/RequireRole, role redirect; UI kit; PatientLayout, CaregiverLayout; Profile.</td></tr>
+    <tr><td>M3</td><td>3:45–5:00</td><td>Bundled brand list, <code>api.js</code>, <code>useMedications</code>, <code>useDoseEvents</code>, MedForm + DrugAutocomplete, interaction warning sheet, MedList (delete), Today (timeline, DoseCard, progress, <code>markDose</code>, Skip, Undo, refill alert).</td></tr>
+    <tr><td>M4</td><td>5:00–5:30</td><td>Capacitor Android: the same build in the WebView; API base URL = tunnel. (Docs 05/06.)</td></tr>
+    <tr><td>M5</td><td>5:30–7:00</td><td>AssistantScreen (input, chips, MicButton), loading card, ProposalCard, WhySheet, emergency card, Approve/Reject.</td></tr>
+    <tr><td>M6</td><td>7:00–7:45</td><td>Native wiring used by screens: reminders, Taken action, 2-min biometric lock, <code>requireUnlock</code> before delete/approve, Profile toggle. (Doc 06.)</td></tr>
+    <tr><td>M7</td><td>7:45–8:45</td><td>Profile "Invite caregiver" code + countdown; <code>/c/link</code>, <code>/c/dashboard</code> (live PatientCards), PatientDetail (Today read-only, Meds, Alerts + Acknowledge, 7-day bars).</td></tr>
+    <tr><td>M8</td><td>8:45–9:20</td><td>Demo seed, README, final APK against the tunnel URL. <b>Code freeze 9:20 PM</b>; 9:20–10:00 two rehearsals + backup recording.</td></tr>
+  </tbody>
+</table>
+
+<div class="callout warn">
+  <span class="label">Status &amp; open items</span>
+  <ul>
+    <li><b>M1 in progress.</b> <code>MediSaathi/shared</code> (constants, IDs, schedule, dose events, schemas + tests) and the server skeleton exist. The client is not scaffolded yet; every screen in this document is design until its sprint is ticked in CLAUDE.md §6.</li>
+    <li>Capacitor 8 or 7: chosen in M4 by matching every plugin's peer dependencies. Screens don't change either way, because they only call <code>native/*</code> wrappers.</li>
+    <li>API URL: the cloudflared tunnel URL, recorded in CLAUDE.md §7 at M4; the final APK is rebuilt against it in M8.</li>
+    <li>Firebase project ID: recorded at M2.</li>
+    <li>Slip rule: if a sprint overruns by more than 20 minutes, cuts follow the order in §0. Check what was actually cut before the demo.</li>
+    <li>Next steps (designed, not in the prototype): Hindi/i18n, onboarding, Unlock page + biometric login, edit medicine, patient History, invite QR + unlink, dashboard filter/search/tab count, push (FCM), web hosting.</li>
+  </ul>
+</div>
+
+<!-- ======================= 18. Q&A ======================= -->
+<h1 id="qa">18. Likely judge questions and model answers</h1>
+
+<div class="qa"><div class="q">Why a hybrid WebView app instead of a fully native Android app?</div><div class="a"><p>The brief explicitly asks for a native shell plus WebView screens. It also lets us reuse 100% of the UI for the caregiver web dashboard. Features that must be native (exact-alarm reminders, fingerprint, speech; push in the full design) are done natively through Capacitor plugins, so we keep native quality where it matters.</p></div></div>
+
+<div class="qa"><div class="q">Why one codebase for both patient and caregiver?</div><div class="a"><p>Both share login, data hooks, components and the Today timeline. Two apps would double the work in an 8-hour build and risk the two drifting apart. Routes are picked by the user's role, so the same build serves a patient phone, a caregiver browser, or a caregiver phone running the APK.</p></div></div>
+
+<div class="qa"><div class="q">Why not Ionic, MUI or another component library?</div><div class="a"><p>Learning cost and bundle weight, and our elderly-first sizes and contrast would mean overriding most of their defaults. A kit of about 15 small components on Tailwind was faster to build and gives us exact control over target sizes, fonts and focus styles.</p></div></div>
+
+<div class="qa"><div class="q">Why Zustand and not Redux or React Query?</div><div class="a"><p>Firestore listeners already cache data, push updates in real time and work offline. Redux or React Query would be a second cache of the same data. Zustand only holds what Firestore doesn't: session and UI state such as theme, lock status and toasts, in two small stores.</p></div></div>
+
+<div class="qa"><div class="q">How does the UI work offline, concretely?</div><div class="a"><p>Firestore's persistent cache stores data in IndexedDB on the phone. Reads come from the cache. Writes such as "Taken" are applied to the cache at once and queued, so the screen updates instantly, then sync when the network returns. Dose events for new medicines are generated on the device with the shared generator. Reminders are local notifications, so they fire with no network at all. Only the assistant and caregiver invite need internet, and they say so. Airplane-mode Taken is step 3 of our demo.</p></div></div>
+
+<div class="qa"><div class="q">How do you know elderly users can actually use this?</div><div class="a"><p>We follow established guidance rather than guesses: an 18 px base font with a 22 px large-text mode, touch targets of at least 48 px (56 px for primary actions), WCAG AA contrast, icon plus text, one primary action per screen, voice input and plain words. A team member owns UX and sketched the screens to these rules. We haven't done a user study in an 8-hour build, and we'd say so; it's one of the first things we'd do next.</p></div></div>
+
+<div class="qa"><div class="q">What's your proof of accessibility?</div><div class="a"><p>For the prototype, honestly: the rules are built into the component kit (sizes in rem, 48/56 px targets, icon + text, theme tokens chosen for AA contrast), and we checked each screen by eye on a real phone in large-text and dark mode. The formal per-screen audit (contrast measurements, aria-labels, focus outlines, large-text overflow) is designed and listed as a next step.</p></div></div>
+
+<div class="qa"><div class="q">Does SEO matter for the web dashboard?</div><div class="a"><p>No. Every page is behind login and contains private health data, so we don't want it indexed. That's also why a client-rendered SPA is fine and we didn't need server-side rendering.</p></div></div>
+
+<div class="qa"><div class="q">How big is the bundle, and is it fast on a cheap phone?</div><div class="a"><p>We code-split by role, use modular Firebase imports, and avoid heavy UI libraries. On Android the bundle is loaded from the device, not the network. Reads come from the local cache, so screens render immediately. (Quote the real size from <code>npm run build</code> once it exists; don't guess a number.)</p></div></div>
+
+<div class="qa"><div class="q">Isn't the Firebase config in your client a security leak?</div><div class="a"><p>No. Firebase web config identifies the project and is public by design; Google documents it that way. Access is controlled by Firestore security rules, which only let a user read their own data or data of a patient who linked them. Real secrets, such as the Groq key, exist only on the server.</p></div></div>
+
+<div class="qa"><div class="q">How does a caregiver see a patient's data without a special API?</div><div class="a"><p>The caregiver screens call the same hooks with the patient's uid. Firestore rules check that the caregiver's uid is in the patient's <code>caregiverIds</code>. If not linked, the read is denied by the database itself, regardless of what the UI does.</p></div></div>
+
+<div class="qa"><div class="q">Can the caregiver change the patient's medicines?</div><div class="a"><p>No. The caregiver UI has no edit controls, and the Firestore rules only allow caregivers to change <code>acknowledged</code> and <code>acknowledgedBy</code> on alerts. Medicine changes are the patient's, and deleting one needs the biometric lock (fingerprint or device PIN) on their phone.</p></div></div>
+
+<div class="qa"><div class="q">What does "caregiver lock" mean in the UI?</div><div class="a"><p>Sensitive actions on the patient's phone call <code>requireUnlock()</code>, which asks for fingerprint or device PIN. In the prototype that covers deleting a medicine and approving an AI proposal; the design extends it to editing, turning reminders off and changing meal times. It stops an elderly user from changing things by accident, and lets a family member set things up and keep them that way. The whole app also locks after 2 minutes in the background.</p></div></div>
+
+<div class="qa"><div class="q">How does the user stay in control of the AI?</div><div class="a"><p>The voice transcript is editable before sending. The full proposal is shown before anything happens, with a Why? on every row and a source on every warning. Nothing is saved until the user taps Approve (with biometrics if the lock is on), and Reject is always available. If the AI fails, "Add manually instead" keeps them moving.</p></div></div>
+
+<div class="qa"><div class="q">What happens if voice recognition gets the medicine name wrong?</div><div class="a"><p>The transcript appears in an editable box, so the user can correct it before sending. On the server, every medicine must resolve against our drug list; unrecognised names are dropped and listed as "We couldn't identify X, please check the name". Drug search is also typo-tolerant.</p></div></div>
+
+<div class="qa"><div class="q">Why show interaction warnings but still allow saving?</div><div class="a"><p>The medicines were prescribed by a doctor, and our scope is to flag, not override. The warning sheet shows the severity and source and always says "Please confirm with your doctor or pharmacist". An interaction alert is also recorded so the caregiver sees it.</p></div></div>
+
+<div class="qa"><div class="q">How do dark mode and large text work technically?</div><div class="a"><p>Colours are CSS variables defined on <code>:root</code> and overridden under <code>.dark</code>; Tailwind's dark variant is tied to that class. Large text changes the root font size from 18 to 22 px, and because every size is in rem, the whole layout scales. Both are saved on the device and in the profile, and applied at boot before rendering.</p></div></div>
+
+<div class="qa"><div class="q">Why is the role default different on native and web at signup?</div><div class="a"><p>Patients mostly sign up on the phone and caregivers on the web dashboard, so we pick the likely default. It's only a default and can be changed on the signup screen.</p></div></div>
+
+<div class="qa"><div class="q">Why JavaScript and not TypeScript?</div><div class="a"><p>Team requirement and setup time under a hackathon clock. We compensate where it matters: zod schemas validate data at every boundary (forms, server input, AI output), and JSDoc gives editor hints on important functions. The same schemas are shared by client and server.</p></div></div>
+
+<div class="qa"><div class="q">What happens if the app crashes on a screen?</div><div class="a"><p>A top-level ErrorBoundary catches render errors and shows a friendly message with a Reload button. Reminders are unaffected because they are already scheduled with the operating system.</p></div></div>
+
+<div class="qa"><div class="q">How are times handled across time zones?</div><div class="a"><p>Times are stored as UTC timestamps. Display and dose generation use the user's timezone (default <code>Asia/Kolkata</code>) with date-fns-tz, and times are shown in 12-hour format with AM/PM and a word label like "Morning".</p></div></div>
+
+<div class="qa"><div class="q">How does the dashboard stay live without refreshing?</div><div class="a"><p>Firestore realtime listeners. When the patient marks a dose, the change is pushed to every listening client, and the patient card re-renders within seconds. After the first load, only changed documents are sent, which keeps it cheap.</p></div></div>
+
+<div class="qa"><div class="q">Do caregivers get notified?</div><div class="a"><p>In the prototype, on the live dashboard: the server checks for missed doses every 60 seconds, and a missed dose appears as a red alert on the patient's card within about a minute of the 30-minute grace period ending, without a refresh. We cut push notifications (FCM) to hit the 10 PM deadline. Push to the caregiver's phone is designed in the plan (server sends via FCM, idempotent alert IDs so it never double-pushes) and is our first backend next step.</p></div></div>
+
+<div class="qa"><div class="q">What would you improve next on the frontend?</div><div class="a"><p>First, the features we cut and already designed: Hindi, onboarding with consent, medicine edit, the patient History screen, biometric login, and the invite QR. Then a usability test with real elderly users, text-to-speech for reminders, web push for the dashboard, and automated UI tests for the main flows.</p></div></div>
+
+
+<h2>Questions about the 10 PM prototype scope</h2>
+
+<div class="qa"><div class="q">Why no Hindi if you're targeting elderly users in India?</div><div class="a"><p>It's the right goal, and it's fully designed: i18next with English and Hindi files, a language switch, hi-IN voice and Hindi agent replies. When the deadline moved to 10 PM, we chose working end-to-end flows over a half-translated UI. The safety layer is already bilingual: the server recognises Hindi emergency phrases and has the Hindi "confirm with your doctor or pharmacist" suffix. Hindi is our first next step.</p></div></div>
+
+<div class="qa"><div class="q">How does an elderly user set up the app without onboarding?</div><div class="a"><p>Signup asks for just name, age and role. Meal times start at sensible defaults (breakfast 8:00, lunch 1:00, dinner 8:00, bed 10:00) and can be changed in Profile; the schedule follows them. Android asks for notification and alarm permission at first launch. The easiest way to add medicines is to tap the mic and say what you take. A guided onboarding with plain-language consent and permission explainers is designed and is a next step.</p></div></div>
+
+<div class="qa"><div class="q">Can a patient edit a medicine?</div><div class="a"><p>Not in the prototype: they delete it (with fingerprint and a confirmation) and add it again, which takes a few seconds with autocomplete. Editing is designed: it regenerates the future dose events and goes behind the same biometric lock. Deletion is a soft delete, so adherence history is kept.</p></div></div>
+
+<div class="qa"><div class="q">Where is the caregiver dashboard hosted?</div><div class="a"><p>For the demo, on our lead's laptop: the web app and the API run locally, and the phone reaches the API through a cloudflared HTTPS tunnel. The data itself is in Firebase (Auth + Firestore), so the dashboard is live and real. The deployment design is Firebase Hosting for the web app and Cloud Run in Mumbai for the API; the code needs no changes to move there.</p></div></div>
+
+<div class="qa"><div class="q">What did you cut from the UI, and why?</div><div class="a"><p>The deadline moved to 10 PM, leaving about 8 hours, so we kept every flow in the demo working end to end and cut the rest: Hindi, onboarding, the dedicated unlock page and biometric login, medicine edit, the patient History screen (the 7-day bars are on the caregiver side), the invite QR, and the dashboard filters. Each one is designed in our plan, so the cuts are about time, not unknowns.</p></div></div>
+
+<div class="qa"><div class="q">What happens after 7 days? Do reminders run out?</div><div class="a"><p>In the prototype, a medicine's dose events cover the 7 days from when it was added, which is plenty for a demo. The full design tops up the 7-day window every time the app opens, using deterministic IDs so nothing is duplicated; it was cut for time and is a small, well-defined next step.</p></div></div>
+
+<div class="qa"><div class="q">Is what we're seeing the finished product?</div><div class="a"><p>No, it's an 8-hour working prototype of a complete design. Everything you see is real: live Firestore data, the real AI with server-side safety guards, on-device reminders and the fingerprint lock. Our plan documents the remaining features and how we'd ship them, and we can walk through any of them.</p></div></div>
+
+<!-- ======================= 19. FACTS ======================= -->
+<h1 id="facts">19. Numbers and facts to remember</h1>
+<table class="compact">
+  <thead><tr><th style="width:42%">Fact</th><th>Value</th></tr></thead>
+  <tbody>
+    <tr><td>Deadline / build time</td><td>10:00 PM, 28 Nov 2026; about 8 hours in sprints M1–M8; code freeze 9:20 PM</td></tr>
+    <tr><td>Framework / build</td><td>React 18 + Vite, Tailwind CSS v4, React Router, Zustand, Firebase JS SDK (i18next: next step; Recharts or simple bars: verify)</td></tr>
+    <tr><td>Hosting (prototype)</td><td>Web + API on the lead's laptop; phone → API via cloudflared tunnel (<code>*.trycloudflare.com</code>)</td></tr>
+    <tr><td>Language</td><td>JavaScript (ES modules), no TypeScript; zod + JSDoc</td></tr>
+    <tr><td>Base font / large-text font</td><td>18 px / 22 px (all sizes in rem)</td></tr>
+    <tr><td>Touch targets / primary buttons</td><td>≥ 48 px / 56 px tall</td></tr>
+    <tr><td>Contrast standard</td><td>WCAG AA in light and dark</td></tr>
+    <tr><td>Caregiver layout breakpoint</td><td>Sidebar collapses under 768 px</td></tr>
+    <tr><td>Drug search debounce</td><td>250 ms; offline fallback: Fuse.js over the bundled seed list (~40 brands; ~150 planned)</td></tr>
+    <tr><td>Dose events generated on save</td><td>7 days, deterministic IDs <code>medId_yyyyMMdd_HHmm</code></td></tr>
+    <tr><td>Meal offsets</td><td>Before food −30 min, after food +15 min</td></tr>
+    <tr><td>Default meal times</td><td>Wake 07:00, breakfast 08:00, lunch 13:00, dinner 20:00, bed 22:00</td></tr>
+    <tr><td>Undo window for Taken</td><td>5 minutes</td></tr>
+    <tr><td>Biometric re-lock</td><td>After 2 minutes in the background (prototype, M6); 5 in the full design</td></tr>
+    <tr><td>Biometric prompt before</td><td>Delete medicine, approve AI proposal (prototype)</td></tr>
+    <tr><td>Refill threshold default</td><td>5</td></tr>
+    <tr><td>Invite code</td><td>6 digits, valid 10 minutes, shown with a countdown (QR: next step)</td></tr>
+    <tr><td>API timeout</td><td>20 seconds default (AbortController); assistant call should be longer (agent up to 25 s)</td></tr>
+    <tr><td>Missed-dose alert</td><td>Server check every 60 s; 30-min grace; red alert on the dashboard (no push in prototype)</td></tr>
+    <tr><td>Agent limits</td><td>10 requests/min per user; 6 steps / 25 s</td></tr>
+    <tr><td>Pill colours</td><td>6 swatches</td></tr>
+    <tr><td>Languages</td><td>Prototype: English UI, en-IN voice. Next step: Hindi UI, hi-IN voice</td></tr>
+    <tr><td>Timezone default</td><td><code>Asia/Kolkata</code>; 12-hour AM/PM display</td></tr>
+    <tr><td>Emergency number</td><td><code>tel:108</code></td></tr>
+    <tr><td>Patient tabs</td><td>Prototype: Today · Meds · Assistant (centre mic) · Profile (verify). Design adds History</td></tr>
+    <tr><td>Caregiver routes</td><td>/c/dashboard, /c/patients/:uid, /c/link (prototype); /c/profile (verify)</td></tr>
+    <tr><td>Data hook return shape</td><td><code>{ data, loading, error, fromCache }</code></td></tr>
+    <tr><td>Zustand stores</td><td>2: <code>session</code>, <code>ui</code></td></tr>
+  </tbody>
+</table>
+
+<!-- ======================= 20. GLOSSARY ======================= -->
+<h1 class="nobreak" id="glossary">20. Glossary</h1>
+<dl class="glossary">
+  <dt>SPA (single-page app)</dt><dd>A web app that loads once and then changes screens in the browser without full page reloads.</dd>
+  <dt>WebView</dt><dd>A browser engine embedded inside a native app. Our React app runs in one on Android.</dd>
+  <dt>Capacitor</dt><dd>The framework that wraps our web build as an Android app and gives JavaScript access to native features through plugins.</dd>
+  <dt>Vite</dt><dd>The build tool and dev server for the client.</dd>
+  <dt>Tailwind CSS</dt><dd>A CSS framework where you style with small utility classes (<code>p-4</code>, <code>text-lg</code>) directly in JSX.</dd>
+  <dt>rem</dt><dd>A CSS unit relative to the root font size. Changing the root size scales everything measured in rem.</dd>
+  <dt>Design token</dt><dd>A named value (for example <code>--color-primary</code>) used instead of a raw colour, so themes can swap values in one place.</dd>
+  <dt>Zustand</dt><dd>A very small state-management library for React.</dd>
+  <dt>Hook</dt><dd>A React function (name starts with <code>use</code>) that lets a component use state or subscribe to data.</dd>
+  <dt>onSnapshot / realtime listener</dt><dd>A Firestore subscription that calls back whenever the queried documents change.</dd>
+  <dt>fromCache</dt><dd>Firestore metadata flag: true when data came from the on-device cache rather than the server.</dd>
+  <dt>IndexedDB</dt><dd>A database built into browsers and WebViews; Firestore uses it for its offline cache and Auth for its session.</dd>
+  <dt>Optimistic update</dt><dd>Showing the result of an action immediately, before the server confirms it.</dd>
+  <dt>Guard</dt><dd>A wrapper around routes that redirects users who aren't allowed to see them.</dd>
+  <dt>Debounce</dt><dd>Waiting for a pause in input (250 ms) before acting, to avoid sending a request per keystroke.</dd>
+  <dt>Fuse.js</dt><dd>A fuzzy-search library that tolerates typos.</dd>
+  <dt>zod</dt><dd>A schema library that validates data at runtime and produces clear errors.</dd>
+  <dt>i18n / i18next</dt><dd>Internationalisation: showing the UI in several languages. i18next is the library designed for it; a next step after the English-only prototype.</dd>
+  <dt>WCAG AA</dt><dd>The common accessibility standard level; includes a 4.5:1 minimum contrast for normal text.</dd>
+  <dt>aria-label</dt><dd>An attribute giving a button or control a name that screen readers announce.</dd>
+  <dt>ErrorBoundary</dt><dd>A React component that catches crashes in its children and shows a fallback.</dd>
+  <dt>Code splitting</dt><dd>Breaking the bundle into chunks loaded only when needed (per role here).</dd>
+  <dt>ID token</dt><dd>A short-lived signed token from Firebase Auth that proves who the user is to our API.</dd>
+  <dt>Caregiver lock</dt><dd>Biometric or device-PIN confirmation required before sensitive actions on the patient's phone.</dd>
+  <dt>Dose event</dt><dd>One scheduled intake of one medicine at one time; status pending, taken, skipped or missed.</dd>
+  <dt>Sprint (M1–M8)</dt><dd>One timed block of the 10 PM build (for example M3 = meds, Today and interactions), defined in CLAUDE.md §6.</dd>
+  <dt>Slip rule</dt><dd>The agreed order of cuts if a sprint overruns by more than 20 minutes.</dd>
+  <dt>cloudflared tunnel</dt><dd>A Cloudflare tool that gives a laptop server a temporary public HTTPS URL, so the phone can reach our API without cloud hosting.</dd>
+  <dt>Prototype / Next step</dt><dd>Labels in this document: in the 10 PM demo build, or designed but not yet built.</dd>
+  <dt>DDInter</dt><dd>The open drug–drug interaction database (v2.0, CC BY-NC-SA 4.0) behind our warnings.</dd>
+</dl>
+
+</body>
+</html>

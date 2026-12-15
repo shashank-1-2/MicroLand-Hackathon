@@ -1,0 +1,62 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function isSelf(uid) { return signedIn() && request.auth.uid == uid; }
+    function isCaregiverOf(uid) {
+      return signedIn() &&
+        request.auth.uid in get(/databases/$(db)/documents/users/$(uid)).data.get('caregiverIds', []);
+    }
+    function onlyChanges(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+    function validRecord() {     // mirrors healthRecordSchema in shared/src/schemas.js
+      let d = request.resource.data;
+      return d.keys().hasOnly(['type', 'title', 'date', 'details', 'createdAt', 'updatedAt'])
+        && d.type in ['condition', 'allergy', 'visit', 'test', 'note']
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 80
+        && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.get('details', '') is string && d.get('details', '').size() <= 500;
+    }
+
+    match /users/{uid} {
+      allow read: if isSelf(uid) || isCaregiverOf(uid);
+      allow create: if isSelf(uid)
+        && request.resource.data.role in ['patient', 'caregiver']
+        && request.resource.data.get('caregiverIds', []) == []
+        && request.resource.data.get('patientIds', []) == [];
+      allow update: if isSelf(uid)
+        && !request.resource.data.diff(resource.data).affectedKeys()
+             .hasAny(['role', 'caregiverIds', 'patientIds']);   // linking only via the server
+      allow delete: if false;
+
+      match /medications/{medId} {
+        allow read: if isSelf(uid) || isCaregiverOf(uid);
+        allow write: if isSelf(uid);
+      }
+      match /doseEvents/{eventId} {
+        allow read: if isSelf(uid) || isCaregiverOf(uid);
+        allow write: if isSelf(uid);
+      }
+      match /healthRecords/{recordId} {
+        allow read: if isSelf(uid) || isCaregiverOf(uid);
+        allow create, update: if isSelf(uid) && validRecord();
+        allow delete: if isSelf(uid);
+      }
+      match /alerts/{alertId} {
+        allow read: if isSelf(uid) || isCaregiverOf(uid);
+        allow create: if isSelf(uid);
+        allow update: if (isSelf(uid) || isCaregiverOf(uid))
+          && onlyChanges(['acknowledged', 'acknowledgedBy']);
+      }
+    }
+
+    match /agentProposals/{id} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+      allow write: if false;          // server (Admin SDK) only
+    }
+    match /invites/{code} {
+      allow read, write: if false;    // server only
+    }
+  }
+}

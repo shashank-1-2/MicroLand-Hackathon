@@ -1,0 +1,507 @@
+{
+ "_meta": {
+  "source": "SEED",
+  "note": "Hand-written seed list for the prototype. Data team must verify every row (generics, strength, meal relation) before real use; app always lets the user edit."
+ },
+ "brands": [
+  {
+   "id": "telma-40",
+   "brand": "Telma 40",
+   "generics": [
+    "telmisartan"
+   ],
+   "strength": "40 mg",
+   "form": "tablet",
+   "category": "hypertension",
+   "defaultFrequency": "once",
+   "defaultMealRelation": "any"
+  },
+  {
+   "id": "telma-80",
+   "brand": "Telma 80",
+   "generics": [
+    "telmisartan"
+   ],
+   "strength": "80 mg",
+   "form": "tablet",
+   "category": "hypertension",
+   "defaultFrequency": "once",
+   "defaultMealRelation": "any"
+  },
+  {
+   "id": "telma-h",
+   "brand": "Telma-H",
+   "generics": [
+    "telmisartan",
+    "hydrochlorothiazide"
+   ],
+   "strength": "40/12.5 mg",
+   "form": "tablet",
+   "category": "hypertension",
+   "defaultFrequency": "once",
+   "defaultMealRelation": "any"
+  },
+  {
+   "id": "telma-am",
+   "brand": "Telma-AM",
+   "generics": [
+    "telmisartan",
+    "amlodipine"
+   ],
+   "strength": "40/5 mg",
+   "form": "tablet",
+   "category": "hypertension",
+   "defaultFrequency": "once",
+   "defaultMealRelation": "any"
+  },
+  {
+   "id": "amlong-5",
+   "brand": "Amlong 5",
+   "generics": [
+    "amlodipine"
+   ],
+   "strength": "5 mg",
+   "form": "tablet",
+   "category": "hypertension",
+   "defaultFrequency": "once",
+   "defaultMealRelation": "any"
+  },
+  {
+   "id": "stamlo-5",
+   "brand": "Stamlo 5",
+   "generics": [
+    "amlodipine"
+   ],
+   "strength": "5 mg",
+   "form": "tablet",
+   "category": "hypertension",
+   "defaultFrequency": "once",
+   "defaultMealRelation": "any"
+  },
+  {
+   "id": "losar-50",
+   "brand": "Losar 50",
+   "generics": [
+    "losartan"
+   ],
+   "strength": "50 mg",
+   "form": "tablet",
+   "category": "hypertension",
+   "defaultFrequency": "once",
+   "defaultMealRelation": "any"
+  },
+  {
+   "id": "met-xl-50",
+   "brand": "Met XL 50",
+   "generics": [
+    "metoprolol"
+   ],
+   "strength": "50 mg",
+   "form": "tablet",
+   "category": "hypertension",
+   "defaultFrequency": "once",
+   "defaultMealRelation": "after"
+  },
+  {
+   "id": "concor-5",
+   "brand": "Concor 5",
+   "generics": [
+    "bisoprolol"
+   ],
+   "strength": "5 mg",
+   "form": "tablet",
+   "category": "hypertension",
+   "defaultFrequency": "once",
+   "defaultMealRelation": "any"
+  },
+  {
+   "id": "cilacar-10",
+   "brand": "Cilacar 10",
+   "generics": [
+    "cilnidipine"
+   ],
+   "strength": "10 mg",
+   "form": "tablet",
+   "category": "hypertension",
+   "defaultFrequency": "once",
+   "defaultMealRelation": "any"
+  },
+  {
+   "id": "aldactone-25",
+   "brand": "Aldactone 25",
+   "generics": [
+    "spironolactone"
+   ],
+   "strength": "25 mg",
+   "form": "tablet",
+   "category": "hypertension",
+   "defaultFrequency": "once",
+   "defaultMealRelation": "after"
+  },
+  {
+   "id": "lasix-40",
+   "brand": "Lasix 40",
+   "generics": [
+    "furosemide"
+   ],
+   "strength": "40 mg",
+   "form": "tablet",
+   "category": "hypertension",
+   "defaultFrequency": "once",
+   "defaultMealRelation": "any"
+  },
+  {
+   "id": "glycomet-500",
+   "brand": "Glycomet 500",
+   "generics": [
+    "metformin"
+   ],
+   "strength": "500 mg",
+   "form": "tablet",
+   "category": "diabetes",
+   "defaultFrequency": "twice",
+   "defaultMealRelation": "after"
+  },
+  {
+   "id": "glycomet-850",
+   "brand": "Glycomet 850",
+   "generics": [
+    "metformin"
+   ],
+   "strength": "850 mg",
+   "form": "tablet",
+   "category": "diabetes",
+   "defaultFrequency": "twice",
+   "defaultMealRelation": "after"
+  },
+  {
+   "id": "glycomet-1000",
+   "brand": "Glycomet 1000",
+   "generics": [
+    "metformin"
+   ],
+   "strength": "1000 mg",
+   "form": "tablet",
+   "category": "diabetes",
+   "defaultFrequency": "twice",
+   "defaultMealRelation": "after"
+  },
+  {
+   "id": "glycomet-gp-1",
+   "brand": "Glycomet-GP 1",
+   "generics": [
+    "glimepiride",
+    "metformin"
+   ],
+   "strength": "1/500 mg",
+   "form": "tablet",
+   "category": "diabetes",
+   "defaultFrequency": "once",
+   "defaultMealRelation": "before"
+  },
+  {
+   "id": "janumet-50-500",
+   "brand": "Janumet 50/500",
+   "generics": [
+    "sitagliptin",
+    "metformin"
+   ],
+   "strength": "50/500 mg",
+   "form": "tablet",
+   "category": "diabetes",
+   "defaultFrequency": "twice",
+   "defaultMealRelation": "after"
+  },
+  {
+   "id": "istamet-50-500",
+   "brand": "Istamet 50/500",
+   "generics": [
+    "sitagliptin",
+    "metformin"
+   ],
+   "strength": "50/500 mg",
+   "form": "tablet",
+   "category": "diabetes",
+   "defaultFrequency": "twice",
+   "defaultMealRelation": "after"
+  },
+  {
+   "id": "galvus-met",
+   "brand": "Galvus Met 50/500",
+   "generics": [
+    "vildagliptin",
+    "metformin"
+   ],
+   "strength": "50/500 mg",
+   "form": "tablet",
+   "category": "diabetes",
+   "defaultFrequency": "twice",
+   "defaultMealRelation": "after"
+  },
+  {
+   "id": "amaryl-1",
+   "brand": "Amaryl 1",
+   "generics": [
+    "glimepiride"
+   ],
+   "strength": "1 mg",
+   "form": "tablet",
+   "category": "diabetes",
+   "defaultFrequency": "once",
+   "defaultMealRelation": "before"
+  },
+  {
+   "id": "amaryl-2",
+   "brand": "Amaryl 2",
+   "generics": [
+    "glimepiride"
+   ],
+   "strength": "2 mg",
+   "form": "tablet",
+   "category": "diabetes",
+   "defaultFrequency": "once",
+   "defaultMealRelation": "before"
+  },
+  {
+   "id": "atorva-10",
+   "brand": "Atorva 10",
+   "generics": [
+    "atorvastatin"
+   ],
+   "strength": "10 mg",
+   "form": "tablet",
+   "category": "cholesterol",
+   "defaultFrequency": "once",
+   "defaultMealRelation": "any"
+  },
+  {
+   "id": "atorva-20",
+   "brand": "Atorva 20",
+   "generics": [
+    "atorvastatin"
+   ],
+   "strength": "20 mg",
+   "form": "tablet",
+   "category": "cholesterol",
+   "defaultFrequency": "once",
+   "defaultMealRelation": "any"
+  },
+  {
+   "id": "rosuvas-10",
+   "brand": "Rosuvas 10",
+   "generics": [
+    "rosuvastatin"
+   ],
+   "strength": "10 mg",
+   "form": "tablet",
+   "category": "cholesterol",
+   "defaultFrequency": "once",
+   "defaultMealRelation": "any"
+  },
+  {
+   "id": "ecosprin-75",
+   "brand": "Ecosprin 75",
+   "generics": [
+    "aspirin"
+   ],
+   "strength": "75 mg",
+   "form": "tablet",
+   "category": "antiplatelet",
+   "defaultFrequency": "once",
+   "defaultMealRelation": "after"
+  },
+  {
+   "id": "ecosprin-150",
+   "brand": "Ecosprin 150",
+   "generics": [
+    "aspirin"
+   ],
+   "strength": "150 mg",
+   "form": "tablet",
+   "category": "antiplatelet",
+   "defaultFrequency": "once",
+   "defaultMealRelation": "after"
+  },
+  {
+   "id": "clopilet-75",
+   "brand": "Clopilet 75",
+   "generics": [
+    "clopidogrel"
+   ],
+   "strength": "75 mg",
+   "form": "tablet",
+   "category": "antiplatelet",
+   "defaultFrequency": "once",
+   "defaultMealRelation": "any"
+  },
+  {
+   "id": "warf-5",
+   "brand": "Warf 5",
+   "generics": [
+    "warfarin"
+   ],
+   "strength": "5 mg",
+   "form": "tablet",
+   "category": "antiplatelet",
+   "defaultFrequency": "once",
+   "defaultMealRelation": "any"
+  },
+  {
+   "id": "thyronorm-25",
+   "brand": "Thyronorm 25",
+   "generics": [
+    "levothyroxine"
+   ],
+   "strength": "25 mcg",
+   "form": "tablet",
+   "category": "thyroid",
+   "defaultFrequency": "once",
+   "defaultMealRelation": "before"
+  },
+  {
+   "id": "thyronorm-50",
+   "brand": "Thyronorm 50",
+   "generics": [
+    "levothyroxine"
+   ],
+   "strength": "50 mcg",
+   "form": "tablet",
+   "category": "thyroid",
+   "defaultFrequency": "once",
+   "defaultMealRelation": "before"
+  },
+  {
+   "id": "thyronorm-100",
+   "brand": "Thyronorm 100",
+   "generics": [
+    "levothyroxine"
+   ],
+   "strength": "100 mcg",
+   "form": "tablet",
+   "category": "thyroid",
+   "defaultFrequency": "once",
+   "defaultMealRelation": "before"
+  },
+  {
+   "id": "eltroxin-50",
+   "brand": "Eltroxin 50",
+   "generics": [
+    "levothyroxine"
+   ],
+   "strength": "50 mcg",
+   "form": "tablet",
+   "category": "thyroid",
+   "defaultFrequency": "once",
+   "defaultMealRelation": "before"
+  },
+  {
+   "id": "pan-40",
+   "brand": "Pan 40",
+   "generics": [
+    "pantoprazole"
+   ],
+   "strength": "40 mg",
+   "form": "tablet",
+   "category": "acidity",
+   "defaultFrequency": "once",
+   "defaultMealRelation": "before"
+  },
+  {
+   "id": "pantocid-40",
+   "brand": "Pantocid 40",
+   "generics": [
+    "pantoprazole"
+   ],
+   "strength": "40 mg",
+   "form": "tablet",
+   "category": "acidity",
+   "defaultFrequency": "once",
+   "defaultMealRelation": "before"
+  },
+  {
+   "id": "razo-20",
+   "brand": "Razo 20",
+   "generics": [
+    "rabeprazole"
+   ],
+   "strength": "20 mg",
+   "form": "tablet",
+   "category": "acidity",
+   "defaultFrequency": "once",
+   "defaultMealRelation": "before"
+  },
+  {
+   "id": "omez-20",
+   "brand": "Omez 20",
+   "generics": [
+    "omeprazole"
+   ],
+   "strength": "20 mg",
+   "form": "capsule",
+   "category": "acidity",
+   "defaultFrequency": "once",
+   "defaultMealRelation": "before"
+  },
+  {
+   "id": "dolo-650",
+   "brand": "Dolo 650",
+   "generics": [
+    "paracetamol"
+   ],
+   "strength": "650 mg",
+   "form": "tablet",
+   "category": "pain-fever",
+   "defaultFrequency": "thrice",
+   "defaultMealRelation": "after"
+  },
+  {
+   "id": "calpol-500",
+   "brand": "Calpol 500",
+   "generics": [
+    "paracetamol"
+   ],
+   "strength": "500 mg",
+   "form": "tablet",
+   "category": "pain-fever",
+   "defaultFrequency": "thrice",
+   "defaultMealRelation": "after"
+  },
+  {
+   "id": "brufen-400",
+   "brand": "Brufen 400",
+   "generics": [
+    "ibuprofen"
+   ],
+   "strength": "400 mg",
+   "form": "tablet",
+   "category": "pain-fever",
+   "defaultFrequency": "thrice",
+   "defaultMealRelation": "after"
+  },
+  {
+   "id": "shelcal-500",
+   "brand": "Shelcal 500",
+   "generics": [
+    "calcium carbonate",
+    "cholecalciferol"
+   ],
+   "strength": "500 mg",
+   "form": "tablet",
+   "category": "vitamins",
+   "defaultFrequency": "once",
+   "defaultMealRelation": "after"
+  },
+  {
+   "id": "becosules",
+   "brand": "Becosules",
+   "generics": [
+    "vitamin b complex"
+   ],
+   "strength": "",
+   "form": "capsule",
+   "category": "vitamins",
+   "defaultFrequency": "once",
+   "defaultMealRelation": "after"
+  }
+ ]
+}

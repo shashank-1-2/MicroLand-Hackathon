@@ -1,0 +1,32 @@
+{
+  "name": "@ms/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "dev": "node --watch --env-file-if-exists=.env src/index.js",
+    "start": "node --env-file-if-exists=.env src/index.js",
+    "test": "node --test \"test/**/*.test.js\"",
+    "rules:deploy": "node --env-file=.env scripts/deploy-rules.js",
+    "indexes:deploy": "node --env-file=.env scripts/deploy-indexes.js",
+    "seed:demo": "node --env-file=.env scripts/seed-demo.js"
+  },
+  "dependencies": {
+    "@ms/shared": "*",
+    "cors": "^2.8.5",
+    "date-fns-tz": "^3.2.0",
+    "express": "^5.1.0",
+    "express-rate-limit": "^7.5.0",
+    "firebase-admin": "^13.10.0",
+    "fuse.js": "^7.5.0",
+    "helmet": "^8.1.0",
+    "openai": "^6.49.0",
+    "pino": "^9.6.0",
+    "pino-http": "^10.4.0",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "supertest": "^7.1.0"
+  }
+}

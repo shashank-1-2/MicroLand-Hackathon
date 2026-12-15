@@ -1,0 +1,26 @@
+# Render Blueprint for the MediSaathi API (free web service, Docker).
+# Secrets are set in the Render dashboard/API, never here:
+#   GEMINI_API_KEY, JOBS_SECRET, and the secret file service-account.json.
+services:
+  - type: web
+    name: medisaathi-api
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: MediSaathi
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: FIREBASE_PROJECT_ID
+        value: medi-saathi-30a9c
+      - key: GOOGLE_APPLICATION_CREDENTIALS
+        value: /etc/secrets/service-account.json
+      - key: CORS_ORIGINS
+        value: https://localhost,capacitor://localhost,http://localhost,http://localhost:5173
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: JOBS_SECRET
+        sync: false
