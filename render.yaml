@@ -15,7 +15,7 @@ services:
       - key: NODE_ENV
         value: production
       - key: FIREBASE_PROJECT_ID
-        value: medi-saathi-30a9c
+        value: YOUR_FIREBASE_PROJECT_ID
       - key: GOOGLE_APPLICATION_CREDENTIALS
         value: /etc/secrets/service-account.json
       - key: CORS_ORIGINS

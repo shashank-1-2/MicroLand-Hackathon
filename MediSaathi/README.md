@@ -6,9 +6,9 @@ A medicine companion for elderly people in India, with a safety net for the fami
 - **AI assistant:** say or type *"I take Telma 40 for BP, Glycomet 500 and Ecosprin 75"* and it proposes a schedule built around your meal times, flagging known drug interactions. Nothing is saved until you approve it (with your fingerprint when the app lock is on).
 - **Caregiver (Android app or web):** live view of each linked patient. A dose still not taken 30 minutes after its time raises a red alert and a **push notification** on the caregiver's phone, as does low stock.
 
-**Install:** on an Android phone (7.0+), open **https://github.com/rudrakshSoni-dev/MediSaathi/releases/latest/download/MediSaathi.apk** and install the downloaded file ([release notes](https://github.com/rudrakshSoni-dev/MediSaathi/releases/latest)), or scan:
+**Install:** on an Android phone (7.0+), open **https://github.com/shashank-1-2/MicroLand-Hackathon/releases/latest/download/MediSaathi.apk** and install the downloaded file ([release notes](https://github.com/shashank-1-2/MicroLand-Hackathon/releases/latest)), or scan:
 
-<img src="docs/download-qr.png" alt="QR code: download the MediSaathi APK" width="220"> **Web app** (caregiver dashboard, or try it without installing): **https://medisaathi-five.vercel.app**. The API runs at `https://medisaathi-api-4re1.onrender.com`.
+<img src="docs/download-qr.png" alt="QR code: download the MediSaathi APK" width="220"> **Web app** (caregiver dashboard, or try it without installing): **https://YOUR-APP.vercel.app**. The API runs at `https://YOUR-RENDER-SERVICE.onrender.com`.
 
 > MediSaathi helps you remember your medicines. It does not give medical advice. Always confirm any medicine decision with your doctor or pharmacist.
 

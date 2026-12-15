@@ -793,7 +793,7 @@ invites/{6-digit code}                        patientUid, patientName, expiresAt
   <li><b>Done and verified in the browser:</b> M1 (foundation), M2 (auth, profile, UI kit), M3 (medicines, Today, interactions), M3H (Hindi), M7 (caregiver linking, live dashboard, missed-dose alerts) and M7H (history and health record).</li>
   <li><b>Tests:</b> 28 shared + 20 server unit tests, all green (<code>npm test -w shared &amp;&amp; npm test -w server</code>).</li>
   <li><b>Offline:</b> Add health record and Taken (with stock −1) were verified offline on the web, then synced when back online.</li>
-  <li><b>Firebase:</b> project <code>medi-saathi-30a9c</code>, Firestore in asia-south1, production mode; rules deployed from the repo; the <code>doseEvents</code> composite index is live.</li>
+  <li><b>Firebase:</b> project <code>YOUR_FIREBASE_PROJECT_ID</code>, Firestore in asia-south1, production mode; rules deployed from the repo; the <code>doseEvents</code> composite index is live.</li>
   <li><b>LLM:</b> Gemini key in <code>server/.env</code>; tool calling tested (3.5-flash about 2.4 s per call, 2.5-flash about 1.8 s).</li>
   <li><b>Not started:</b> M4 (blocked: no JDK, Android SDK, adb or cloudflared on the laptop yet, no phone on USB), M5 (AI, next), M6 and M7P (need M4), M8.</li>
   <li>Check <code>CLAUDE.md</code> §6 (ticked sprints), §7 (progress log) and §8 (follow-ups) for the latest state before presenting.</li>
@@ -803,7 +803,7 @@ invites/{6-digit code}                        patientUid, patientName, expiresAt
   <thead><tr><th style="width:32%">Item</th><th>Decided in</th><th style="width:34%">Value</th></tr></thead>
   <tbody>
     <tr><td>Team name / folder</td><td>Done</td><td>MediSaathi / <code>MediSaathi/</code></td></tr>
-    <tr><td>Firebase project ID</td><td>Done (M2)</td><td><code>medi-saathi-30a9c</code></td></tr>
+    <tr><td>Firebase project ID</td><td>Done (M2)</td><td><code>YOUR_FIREBASE_PROJECT_ID</code></td></tr>
     <tr><td>Android app ID</td><td>Done (15:15)</td><td><code>com.medisaathi.app</code></td></tr>
     <tr><td>LLM</td><td>Done (16:40)</td><td>Gemini 3.5 Flash → 2.5 Flash</td></tr>
     <tr><td>Capacitor version</td><td>M4 (8, or 7 if plugins need it)</td><td>TBD</td></tr>
@@ -957,7 +957,7 @@ invites/{6-digit code}                        patientUid, patientName, expiresAt
     <tr><td>Languages</td><td>English + हिंदी, about 205 translation keys each; voice en-IN / hi-IN</td></tr>
     <tr><td>Tests</td><td>28 shared + 20 server, all green (16:50)</td></tr>
     <tr><td>UI sizes</td><td>Base font 18 px; large text 22 px; targets ≥ 48 px; primary buttons 56 px</td></tr>
-    <tr><td>Firebase</td><td>Project <code>medi-saathi-30a9c</code>, Firestore asia-south1; Android app <code>com.medisaathi.app</code></td></tr>
+    <tr><td>Firebase</td><td>Project <code>YOUR_FIREBASE_PROJECT_ID</code>, Firestore asia-south1; Android app <code>com.medisaathi.app</code></td></tr>
     <tr><td>Hosting</td><td>Laptop + cloudflared tunnel (prototype); Cloud Run asia-south1 (target)</td></tr>
     <tr><td>Firestore batch limit</td><td>500 writes (approve chunks above that)</td></tr>
     <tr><td>Spark free tier</td><td>50K reads/day, 20K writes/day</td></tr>

@@ -6,7 +6,7 @@ A full-stack hybrid mobile application that helps elderly patients take the righ
 
 **GitHub Repository:** [github.com/MediSaathi-main](https://github.com)
 **Backend (Render):** Deployed via `render.yaml` — Docker on the Singapore region
-**Firebase Project ID:** `medi-saathi-30a9c`
+**Firebase Project ID:** `YOUR_FIREBASE_PROJECT_ID`
 
 ---
 
@@ -452,7 +452,7 @@ Open `http://localhost:5173` in a browser.
 PORT=8080
 
 # Firebase service account (path or inline JSON)
-FIREBASE_PROJECT_ID=medi-saathi-30a9c
+FIREBASE_PROJECT_ID=YOUR_FIREBASE_PROJECT_ID
 GOOGLE_APPLICATION_CREDENTIALS=./service-account.json
 
 # Google Gemini (via OpenAI-compatible endpoint)
@@ -482,9 +482,9 @@ LOG_AGENT_DEBUG=false
 ```env
 # Firebase web config (all public — these are safe to commit for the demo)
 VITE_FIREBASE_API_KEY=AIzaSy...
-VITE_FIREBASE_AUTH_DOMAIN=medi-saathi-30a9c.firebaseapp.com
-VITE_FIREBASE_PROJECT_ID=medi-saathi-30a9c
-VITE_FIREBASE_STORAGE_BUCKET=medi-saathi-30a9c.appspot.com
+VITE_FIREBASE_AUTH_DOMAIN=YOUR_FIREBASE_PROJECT_ID.firebaseapp.com
+VITE_FIREBASE_PROJECT_ID=YOUR_FIREBASE_PROJECT_ID
+VITE_FIREBASE_STORAGE_BUCKET=YOUR_FIREBASE_PROJECT_ID.appspot.com
 VITE_FIREBASE_MESSAGING_SENDER_ID=123456789
 VITE_FIREBASE_APP_ID=1:123456789:web:abcdef
 
@@ -1339,7 +1339,7 @@ Environment variables from `render.yaml`:
 
 ```yaml
 NODE_ENV: production
-FIREBASE_PROJECT_ID: medi-saathi-30a9c
+FIREBASE_PROJECT_ID: YOUR_FIREBASE_PROJECT_ID
 GOOGLE_APPLICATION_CREDENTIALS: /etc/secrets/service-account.json
 CORS_ORIGINS: https://localhost,capacitor://localhost,http://localhost,http://localhost:5173
 ```

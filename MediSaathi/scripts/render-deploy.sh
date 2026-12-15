@@ -10,8 +10,8 @@
 #
 # Inputs:
 #   ~/.config/render-api-key                  Render API key
-#   MediSaathi/server/.env                    GEMINI_API_KEY (+ optional model names)
-#   MediSaathi/server/.env.render.local       JOBS_SECRET for production
+#   MediSaathi/server/.env                    GEMINI_API_KEY, FIREBASE_PROJECT_ID (+ optional model names)
+#   MediSaathi/server/.env.render.local       JOBS_SECRET for production (+ optional FRONTEND_URL = your Vercel URL)
 #   MediSaathi/server/service-account.json    Firebase admin credentials (secret file)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -21,7 +21,7 @@ import json, os, sys, urllib.request, urllib.error
 CMD = sys.argv[1] if len(sys.argv) > 1 else 'status'
 API = 'https://api.render.com/v1'
 NAME = 'medisaathi-api'
-REPO = 'https://github.com/rudrakshSoni-dev/MediSaathi'
+REPO = 'https://github.com/shashank-1-2/MicroLand-Hackathon'
 KEY = open(os.path.expanduser('~/.config/render-api-key')).read().strip()
 
 def dotenv(path):
@@ -51,9 +51,9 @@ def env_vars():
     prod = dotenv('server/.env.render.local')
     v = {
         'NODE_ENV': 'production',
-        'FIREBASE_PROJECT_ID': 'medi-saathi-30a9c',
+        'FIREBASE_PROJECT_ID': local['FIREBASE_PROJECT_ID'],  # your own Firebase project, from server/.env
         'GOOGLE_APPLICATION_CREDENTIALS': '/etc/secrets/service-account.json',
-        'CORS_ORIGINS': 'https://localhost,capacitor://localhost,http://localhost,http://localhost:5173,https://medisaathi-five.vercel.app',
+        'CORS_ORIGINS': ','.join(['https://localhost,capacitor://localhost,http://localhost,http://localhost:5173'] + ([prod['FRONTEND_URL']] if prod.get('FRONTEND_URL') else [])),  # FRONTEND_URL = your Vercel URL, set in .env.render.local
         'GEMINI_API_KEY': local['GEMINI_API_KEY'],
         'JOBS_SECRET': prod['JOBS_SECRET'],
     }
